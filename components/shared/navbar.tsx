@@ -42,7 +42,7 @@ export function Navbar({
     : "/dashboard"
 
   return (
-    <header className="sticky top-0 z-40 border-b border-secondary/10 bg-linear-to-r from-[#E0F3E6] via-[#FAFCF5] to-[#EFF7DA] dark:from-background dark:via-background dark:to-background">
+    <header className="sticky top-0 z-40 border-b border-secondary/10 bg-linear-to-r from-[#E0F3E6] via-[#FAFCF5] to-[#EFF7DA] dark:border-border dark:from-background dark:via-background dark:to-background">
       <div className="mx-auto flex h-15 max-w-7xl items-center justify-between gap-2 px-4 min-[375px]:px-5 sm:h-17 sm:px-8 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-12">
         <Link
           href="/"
@@ -61,8 +61,8 @@ export function Navbar({
                 href={item.href}
                 className={
                   isActive
-                    ? "-mx-3 rounded-full px-3 py-2 text-sm font-semibold text-secondary underline decoration-2 underline-offset-8 transition-colors hover:bg-[#CBE8D2] dark:hover:bg-muted"
-                    : "-mx-3 rounded-full px-3 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-[#CBE8D2] hover:text-secondary dark:hover:bg-muted"
+                    ? "-mx-3 rounded-full px-3 py-2 text-sm font-semibold text-secondary dark:text-accent underline decoration-2 underline-offset-8 transition-colors hover:bg-[#CBE8D2] dark:hover:bg-muted active:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    : "-mx-3 rounded-full px-3 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-[#CBE8D2] hover:text-secondary dark:hover:text-accent dark:hover:bg-muted active:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 }
               >
                 {item.label}
@@ -72,7 +72,7 @@ export function Navbar({
           {user && (
             <Link
               href={dashboardHref}
-              className="border-b-2 border-transparent py-2 text-sm font-semibold text-foreground transition-colors hover:text-secondary"
+              className="border-b-2 border-transparent py-2 text-sm font-semibold text-foreground transition-colors hover:text-secondary dark:hover:text-accent active:brightness-90 focus-visible:outline-2 focus-visible:outline-ring"
             >
               Dashboard
             </Link>
@@ -83,9 +83,9 @@ export function Navbar({
           <Link
             href="/cart"
             aria-label={`Shopping cart, ${cartCount} items`}
-            className="inline-flex h-10 items-center gap-2 rounded-full px-2 text-sm font-semibold text-foreground transition-colors hover:bg-[#CBE8D2] hover:text-secondary dark:hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex h-10 items-center gap-2 rounded-full px-2 text-sm font-semibold text-foreground transition-colors hover:bg-[#CBE8D2] hover:text-secondary dark:hover:text-accent dark:hover:bg-muted active:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <ShoppingCart className="h-4 w-4 text-secondary" aria-hidden="true" />
+            <ShoppingCart className="h-4 w-4 text-secondary dark:text-accent" aria-hidden="true" />
             <span className="hidden md:inline">Cart</span>
             <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground tabular-nums">
               {cartCount}
@@ -97,7 +97,7 @@ export function Navbar({
               href={dashboardHref}
               className={buttonVariants({
                 variant: "outline",
-                className: "max-md:hidden h-10",
+                className: "max-md:hidden h-10 dark:hover:text-accent focus-visible:ring-ring!",
               })}
             >
               {user.name}
@@ -109,7 +109,7 @@ export function Navbar({
                 className={buttonVariants({
                   variant: "outline",
                   className:
-                    "max-md:hidden h-10 rounded-full border-transparent bg-transparent px-4 text-secondary shadow-none hover:bg-[#CBE8D2]! hover:text-secondary dark:hover:bg-muted!",
+                    "max-md:hidden h-10 rounded-full border-transparent bg-transparent px-4 text-secondary shadow-none hover:bg-[#CBE8D2]! hover:text-secondary dark:hover:text-accent dark:hover:bg-muted! active:brightness-90 dark:text-accent focus-visible:ring-ring!",
                 })}
               >
                 Login
@@ -117,7 +117,7 @@ export function Navbar({
               <Link
                 href="/register"
                 className={buttonVariants({
-                  className: "max-md:hidden h-10 rounded-full px-5 bg-secondary text-secondary-foreground hover:bg-primary",
+                  className: "max-md:hidden h-10 rounded-full px-5 bg-secondary text-secondary-foreground hover:bg-primary! dark:bg-accent dark:text-accent-foreground dark:hover:bg-[#DAFF91]! active:brightness-90 focus-visible:ring-ring!",
                 })}
               >
                 Register
@@ -128,7 +128,7 @@ export function Navbar({
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger
               aria-label="Open navigation menu"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[#C5C7C3] bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[#C5C7C3] dark:border-input bg-card text-foreground transition-colors hover:bg-muted active:bg-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </SheetTrigger>
@@ -154,8 +154,8 @@ export function Navbar({
                       onClick={() => setMobileOpen(false)}
                       className={
                         isActive
-                          ? "rounded-lg bg-[#E8F4E7] px-3.5 py-2.5 text-sm font-semibold text-secondary transition-colors hover:bg-[#CBE8D2] dark:bg-muted dark:hover:bg-card"
-                          : "rounded-lg px-3.5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-[#CBE8D2] hover:text-secondary dark:hover:bg-muted"
+                          ? "rounded-lg bg-[#E8F4E7] px-3.5 py-2.5 text-sm font-semibold text-secondary transition-colors hover:bg-[#CBE8D2] dark:bg-muted dark:text-accent dark:hover:bg-secondary active:brightness-90 focus-visible:outline-2 focus-visible:outline-ring"
+                          : "rounded-lg px-3.5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-[#CBE8D2] hover:text-secondary dark:hover:text-accent dark:hover:bg-muted active:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       }
                     >
                       {item.label}
@@ -166,7 +166,7 @@ export function Navbar({
                   <Link
                     href={dashboardHref}
                     onClick={() => setMobileOpen(false)}
-                    className="rounded-lg px-3.5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+                    className="rounded-lg px-3.5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted active:bg-border focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     Dashboard
                   </Link>
@@ -181,7 +181,7 @@ export function Navbar({
                     className={buttonVariants({
                       variant: "outline",
                       className:
-                        "h-10 border-[#C5C7C3] bg-card text-secondary hover:bg-[#CBE8D2]! hover:text-secondary dark:hover:bg-muted!",
+                        "h-10 border-[#C5C7C3] bg-card text-secondary hover:bg-[#CBE8D2]! hover:text-secondary dark:hover:text-accent dark:hover:bg-muted! active:brightness-90 dark:text-accent focus-visible:ring-ring!",
                     })}
                   >
                     Login
@@ -190,7 +190,7 @@ export function Navbar({
                     href="/register"
                     onClick={() => setMobileOpen(false)}
                     className={buttonVariants({
-                      className: "h-10",
+                      className: "h-10 hover:bg-secondary! dark:hover:bg-[#DAFF91]! active:brightness-90 focus-visible:ring-ring!",
                     })}
                   >
                     Register

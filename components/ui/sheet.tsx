@@ -20,7 +20,7 @@ function SheetContent({
       <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0" />
       <Dialog.Popup
         className={cn(
-          "fixed inset-y-0 right-0 z-50 flex w-[85vw] max-w-xs flex-col border-l border-border bg-[#F8FAF5] p-5 shadow-xl transition-transform duration-200 ease-out data-ending-style:translate-x-full data-starting-style:translate-x-full",
+          "fixed inset-y-0 right-0 z-50 flex w-[85vw] max-w-xs flex-col border-l border-border bg-background p-5 shadow-xl transition-transform duration-200 ease-out data-ending-style:translate-x-full data-starting-style:translate-x-full",
           className
         )}
         {...props}
@@ -30,7 +30,7 @@ function SheetContent({
           aria-label="Close menu"
           className={cn(
             buttonVariants({ variant: "ghost", size: "icon" }),
-            "absolute top-4 right-4 h-9 w-9 text-foreground hover:bg-muted"
+            "absolute top-4 right-4 h-9 w-9 text-foreground hover:bg-muted active:bg-border focus-visible:ring-ring!"
           )}
         >
           <X className="h-5 w-5" aria-hidden="true" />

@@ -3,9 +3,14 @@ import { cn } from "cn"
 interface LogoProps {
   className?: string
   showText?: boolean
+  variant?: "light" | "dark"
 }
 
-export function Logo({ className, showText = true }: LogoProps) {
+export function Logo({
+  className,
+  showText = true,
+  variant = "light",
+}: LogoProps) {
   return (
     <span className={cn("inline-flex items-center gap-1.5 sm:gap-2.5", className)}>
       <svg
@@ -55,8 +60,16 @@ export function Logo({ className, showText = true }: LogoProps) {
         />
       </svg>
       {showText && (
-        <span className="font-sans text-lg font-bold tracking-tight text-foreground sm:text-xl">
-          <span className="text-primary">Green</span>Basket
+        <span
+          className={cn(
+            "font-sans text-lg font-bold tracking-tight sm:text-xl",
+            variant === "dark" ? "text-[#F8FAF5]" : "text-foreground"
+          )}
+        >
+          <span className={variant === "dark" ? "text-accent" : "text-primary"}>
+            Green
+          </span>
+          Basket
         </span>
       )}
     </span>
