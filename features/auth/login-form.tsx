@@ -1,0 +1,161 @@
+"use client"
+
+import { useState, type FormEvent } from "react"
+import Link from "next/link"
+import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { GoogleIcon } from "./google-icon"
+
+const linkStyle =
+  "rounded-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+const inputStyle =
+  "h-11 w-full rounded-md border border-foreground/25 bg-card px-3 text-base transition-colors placeholder:text-muted-foreground focus:border-ring focus:outline-2 focus-visible:outline-ring/30 aria-invalid:border-destructive sm:text-sm"
+
+export function LoginForm() {
+  const [showPassword, setShowPassword] = useState(false)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [message, setMessage] = useState("")
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    const formData = new FormData(event.currentTarget)
+    const email = String(formData.get("email") ?? "").trim()
+    const password = String(formData.get("password") ?? "")
+
+    const nextErrors: Record<string, string> = {}
+
+    if (!email) {
+      nextErrors.email = "Enter your email address."
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      nextErrors.email = "Enter a valid email address."
+    }
+
+    if (!password.trim()) {
+      nextErrors.password = "Enter your password."
+    }
+
+    setErrors(nextErrors)
+    setMessage("")
+
+    if (Object.keys(nextErrors).length > 0) {
+      return
+    }
+
+    // TODO: Uncomment and pass loginData to Better Auth sign-in.
+    // const loginData = {
+    //   email,
+    //   password,
+    // }
+    setMessage("Login is not available yet.")
+  }
+
+  return (
+    <form
+      method="post"
+      noValidate
+      onSubmit={handleSubmit}
+      className="space-y-3 text-sm md:space-y-4"
+    >
+      <div>
+        <label htmlFor="email" className="mb-1.5 block font-medium">
+          Email address
+        </label>
+        <div className="relative">
+          <Mail className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground" />
+          <input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            required
+            className={inputStyle + " pl-10"}
+            aria-invalid={!!errors.email}
+            aria-describedby="email-error"
+          />
+        </div>
+        <p id="email-error" className="mt-1 text-destructive">
+          {errors.email}
+        </p>
+      </div>
+
+      <div>
+        <div className="mb-1.5 flex items-center justify-between">
+          <label htmlFor="password" className="font-medium">
+            Password
+          </label>
+          <Link
+            href="/forgot-password"
+            prefetch={false}
+            className={linkStyle}
+            onClick={(event) => {
+              event.preventDefault()
+              setMessage("Password recovery is not available yet.")
+            }}
+          >
+            Forgot password?
+          </Link>
+        </div>
+        <div className="relative">
+          <LockKeyhole className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground" />
+          <input
+            id="password"
+            name="password"
+            type={showPassword ? "text" : "password"}
+            autoComplete="current-password"
+            placeholder="Enter your password"
+            required
+            className={inputStyle + " pr-12 pl-10"}
+            aria-invalid={!!errors.password}
+            aria-describedby="password-error"
+          />
+          <button
+            type="button"
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            onClick={() => setShowPassword(!showPassword)}
+            className="absolute top-0 right-0 grid size-11 place-items-center rounded-md transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        </div>
+        <p id="password-error" className="mt-1 text-destructive">
+          {errors.password}
+        </p>
+      </div>
+
+      <Button
+        type="submit"
+        className="h-12! w-full font-semibold hover:bg-secondary! dark:hover:bg-[#DAFF91]! dark:hover:text-[#202820]!"
+      >
+        Login <ArrowRight />
+      </Button>
+
+      <p role="status" className="text-center text-sm empty:hidden">
+        {message}
+      </p>
+
+      <div className="flex items-center gap-4 text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+        or
+      </div>
+
+      <Button
+        type="button"
+        variant="outline"
+        className="h-12! w-full bg-card"
+        onClick={() => setMessage("Google sign-in is not available yet.")}
+      >
+        <GoogleIcon />
+        Continue with Google
+      </Button>
+
+      <p className="border-t pt-5 text-center text-muted-foreground">
+        New to GreenBasket?{" "}
+        <Link className={linkStyle} href="/register">
+          Register
+        </Link>
+      </p>
+    </form>
+  )
+}
