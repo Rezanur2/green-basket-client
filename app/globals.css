@@ -48,38 +48,38 @@
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --background: #F8FAF5;
+    --foreground: #202820;
+    --card: #FFFFFF;
+    --card-foreground: #202820;
+    --popover: #FFFFFF;
+    --popover-foreground: #202820;
+    --primary: #16834A;
+    --primary-foreground: #FFFFFF;
+    --secondary: #0C5935;
+    --secondary-foreground: #FFFFFF;
+    --muted: #EFF1EC;
+    --muted-foreground: #677067;
+    --accent: #C6EF65;
+    --accent-foreground: #202820;
+    --destructive: #BA1A1A;
+    --border: #E6EAE2;
+    --input: #E6EAE2;
+    --ring: #16834A;
+    --chart-1: #16834A;
+    --chart-2: #0C5935;
+    --chart-3: #C6EF65;
+    --chart-4: #628200;
+    --chart-5: #677067;
+    --radius: 0.5rem;
+    --sidebar: #FFFFFF;
+    --sidebar-foreground: #202820;
+    --sidebar-primary: #16834A;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #E8F4E7;
+    --sidebar-accent-foreground: #0C5935;
+    --sidebar-border: #E6EAE2;
+    --sidebar-ring: #16834A;
 }
 
 .dark {
