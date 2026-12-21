@@ -127,6 +127,27 @@ export function RegisterForm() {
     }
   }
 
+  async function handleGoogleSignIn() {
+    try {
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "/?auth=google",
+        errorCallbackURL: "/login?auth=google_error",
+      })
+
+      if (error) {
+        toast.error("Google sign-in failed", {
+          description:
+            error.message || "Unable to continue with Google right now.",
+        })
+      }
+    } catch {
+      toast.error("Google sign-in failed", {
+        description: "Unable to connect to Google sign-in right now.",
+      })
+    }
+  }
+
   return (
     <form
       method="post"
@@ -282,11 +303,7 @@ export function RegisterForm() {
         type="button"
         variant="outline"
         className="h-12! w-full bg-card"
-        onClick={() =>
-          toast.warning("Google sign-in unavailable", {
-            description: "Google OAuth will be enabled soon.",
-          })
-        }
+        onClick={handleGoogleSignIn}
       >
         <GoogleIcon />
         Continue with Google

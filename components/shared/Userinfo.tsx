@@ -31,6 +31,33 @@ export default function Userinfo({
   const { data: session, isPending } = authClient.useSession()
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
+  const handledOAuthRef = useRef(false)
+
+  useEffect(() => {
+    if (variant !== "desktop" || isPending || handledOAuthRef.current) return
+
+    const params = new URLSearchParams(window.location.search)
+    if (params.get("auth") !== "google") return
+
+    handledOAuthRef.current = true
+
+    if (session?.user) {
+      toast.success("Welcome back!", {
+        description: "You have successfully signed in with Google.",
+      })
+    } else {
+      toast.error("Google sign-in failed", {
+        description: "Google sign-in was cancelled or could not be completed.",
+      })
+    }
+
+    params.delete("auth")
+    const nextQuery = params.toString()
+    const cleanUrl = nextQuery
+      ? `${window.location.pathname}?${nextQuery}`
+      : window.location.pathname
+    router.replace(cleanUrl, { scroll: false })
+  }, [variant, isPending, session?.user, router])
 
   useEffect(() => {
     if (!menuOpen) return

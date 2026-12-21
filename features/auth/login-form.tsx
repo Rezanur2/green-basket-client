@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react"
@@ -20,6 +20,25 @@ export function LoginForm() {
   const [showPassword, setShowPassword] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const hasOAuthError =
+      params.get("auth") === "google_error" || Boolean(params.get("error"))
+
+    if (!hasOAuthError) return
+
+    toast.error("Google sign-in failed", {
+      description: "Google sign-in was cancelled or could not be completed.",
+    })
+
+    params.delete("auth")
+    params.delete("error")
+    const nextQuery = params.toString()
+    router.replace(nextQuery ? `/login?${nextQuery}` : "/login", {
+      scroll: false,
+    })
+  }, [router])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -74,6 +93,27 @@ export function LoginForm() {
       })
     } finally {
       setIsSubmitting(false)
+    }
+  }
+
+  const handleGoogleSignIn = async () => {
+    try {
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "/?auth=google",
+        errorCallbackURL: "/login?auth=google_error",
+      })
+
+      if (error) {
+        toast.error("Google sign-in failed", {
+          description:
+            error.message || "Unable to continue with Google right now.",
+        })
+      }
+    } catch {
+      toast.error("Google sign-in failed", {
+        description: "Unable to connect to Google sign-in right now.",
+      })
     }
   }
 
@@ -169,11 +209,7 @@ export function LoginForm() {
         type="button"
         variant="outline"
         className="h-12! w-full bg-card"
-        onClick={() =>
-          toast.warning("Google sign-in unavailable", {
-            description: "Google OAuth will be enabled soon.",
-          })
-        }
+        onClick={handleGoogleSignIn}
       >
         <GoogleIcon />
         Continue with Google
