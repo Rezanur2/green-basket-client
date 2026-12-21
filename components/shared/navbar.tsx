@@ -26,7 +26,7 @@ export function Navbar({
 }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const { data: session } = authClient.useSession()
-  const sessionUser = session?.user as { role?: string | null } | undefined
+  const sessionUser = session?.user
 
   const navLinks = [
     { href: "/", label: "Home" },

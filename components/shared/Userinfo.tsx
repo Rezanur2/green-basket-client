@@ -82,14 +82,7 @@ export default function Userinfo({
     }
   }, [menuOpen])
 
-  const user = session?.user as
-    | {
-        name?: string | null
-        email?: string | null
-        image?: string | null
-        role?: string | null
-      }
-    | undefined
+  const user = session?.user
     
     const image = user?.image || "/default-avatar.png"
 

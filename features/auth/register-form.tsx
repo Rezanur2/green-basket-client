@@ -88,13 +88,6 @@ export function RegisterForm() {
       return
     }
 
-    if (role === "MANAGER") {
-      toast.warning("Store Manager signup pending", {
-        description: "Manager role approval will be enabled soon.",
-      })
-      return
-    }
-
     setIsSubmitting(true)
     try {
       const { data, error } = await authClient.signUp.email({
@@ -102,6 +95,7 @@ export function RegisterForm() {
         email,
         password,
         image: photoUrl,
+        role,
       })
 
       if (error) {
