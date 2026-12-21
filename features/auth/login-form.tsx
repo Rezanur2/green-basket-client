@@ -1,11 +1,12 @@
 "use client"
 
-import { useEffect, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react"
 
 import { toast } from "sonner"
+import { getDashboardHref } from "@/components/shared/Userinfo"
 import { Button } from "@/components/ui/button"
 import { GoogleIcon } from "./google-icon"
 import { authClient } from "@/lib/auth-client"
@@ -15,19 +16,58 @@ const linkStyle =
 const inputStyle =
   "h-11 w-full rounded-md border border-foreground/25 bg-card px-3 text-base transition-colors placeholder:text-muted-foreground focus:border-ring focus:outline-2 focus-visible:outline-ring/30 aria-invalid:border-destructive sm:text-sm"
 
+function getSafeNextPath() {
+  const next = new URLSearchParams(window.location.search).get("next")
+
+  if (
+    !next ||
+    !next.startsWith("/") ||
+    next.startsWith("//") ||
+    next.startsWith("/\\")
+  ) {
+    return null
+  }
+
+  try {
+    const parsed = new URL(next, window.location.origin)
+
+    if (
+      parsed.origin !== window.location.origin ||
+      parsed.pathname.startsWith("//")
+    ) {
+      return null
+    }
+
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`
+  } catch {
+    return null
+  }
+}
+
+function getRedirectPath(role?: string | null) {
+  const safeNext = getSafeNextPath()
+  if (safeNext) return safeNext
+  return getDashboardHref(role)
+}
+
 export function LoginForm() {
   const router = useRouter()
+  const { refetch } = authClient.useSession()
   const [showPassword, setShowPassword] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const handledOAuthErrorRef = useRef(false)
 
   useEffect(() => {
+    if (handledOAuthErrorRef.current) return
+
     const params = new URLSearchParams(window.location.search)
     const hasOAuthError =
       params.get("auth") === "google_error" || Boolean(params.get("error"))
 
     if (!hasOAuthError) return
 
+    handledOAuthErrorRef.current = true
     toast.error("Google sign-in failed", {
       description: "Google sign-in was cancelled or could not be completed.",
     })
@@ -81,10 +121,11 @@ export function LoginForm() {
       }
 
       if (data) {
+        await refetch()
         toast.success("Welcome back!", {
           description: "You are signed in to GreenBasket.",
         })
-        router.push("/")
+        router.push(getRedirectPath(data.user.role))
         router.refresh()
       }
     } catch {
@@ -98,10 +139,21 @@ export function LoginForm() {
 
   const handleGoogleSignIn = async () => {
     try {
+      const safeNext = getSafeNextPath()
+      const callback = new URL(safeNext || "/", window.location.origin)
+      callback.searchParams.set("auth", "google")
+      if (!safeNext) {
+        callback.searchParams.set("roleRedirect", "1")
+      }
+
+      const errorUrl = new URL("/login", window.location.origin)
+      errorUrl.searchParams.set("auth", "google_error")
+      if (safeNext) errorUrl.searchParams.set("next", safeNext)
+
       const { error } = await authClient.signIn.social({
         provider: "google",
-        callbackURL: "/?auth=google",
-        errorCallbackURL: "/login?auth=google_error",
+        callbackURL: `${callback.pathname}${callback.search}${callback.hash}`,
+        errorCallbackURL: `${errorUrl.pathname}${errorUrl.search}`,
       })
 
       if (error) {

@@ -23,6 +23,30 @@ export function getDashboardHref(role?: string | null) {
   return "/dashboard/customer"
 }
 
+export async function signOutUser(router: {
+  push: (href: string) => void
+  refresh: () => void
+}) {
+  try {
+    const { error } = await authClient.signOut()
+    if (error) {
+      toast.error("Sign out failed", {
+        description: error.message || "Please try again.",
+      })
+      return
+    }
+    toast.info("Signed out", {
+      description: "You have been logged out of GreenBasket.",
+    })
+    router.push("/")
+    router.refresh()
+  } catch {
+    toast.error("Sign out failed", {
+      description: "Unable to sign out right now.",
+    })
+  }
+}
+
 export default function Userinfo({
   variant = "desktop",
   onAction,
@@ -39,12 +63,18 @@ export default function Userinfo({
     const params = new URLSearchParams(window.location.search)
     if (params.get("auth") !== "google") return
 
+    const shouldRoleRedirect = params.get("roleRedirect") === "1"
     handledOAuthRef.current = true
 
     if (session?.user) {
       toast.success("Welcome back!", {
         description: "You have successfully signed in with Google.",
       })
+
+      if (shouldRoleRedirect) {
+        router.replace(getDashboardHref(session.user.role), { scroll: false })
+        return
+      }
     } else {
       toast.error("Google sign-in failed", {
         description: "Google sign-in was cancelled or could not be completed.",
@@ -52,11 +82,12 @@ export default function Userinfo({
     }
 
     params.delete("auth")
+    params.delete("roleRedirect")
     const nextQuery = params.toString()
-    const cleanUrl = nextQuery
+    const basePath = nextQuery
       ? `${window.location.pathname}?${nextQuery}`
       : window.location.pathname
-    router.replace(cleanUrl, { scroll: false })
+    router.replace(`${basePath}${window.location.hash}`, { scroll: false })
   }, [variant, isPending, session?.user, router])
 
   useEffect(() => {
@@ -89,24 +120,7 @@ export default function Userinfo({
   async function handleLogout() {
     setMenuOpen(false)
     onAction?.()
-    try {
-      const { error } = await authClient.signOut()
-      if (error) {
-        toast.error("Sign out failed", {
-          description: error.message || "Please try again.",
-        })
-        return
-      }
-      toast.info("Signed out", {
-        description: "You have been logged out of GreenBasket.",
-      })
-      router.push("/")
-      router.refresh()
-    } catch {
-      toast.error("Sign out failed", {
-        description: "Unable to sign out right now.",
-      })
-    }
+    await signOutUser(router)
   }
 
   if (isPending) {

@@ -17,6 +17,12 @@ export const authClient = createAuthClient({
           defaultValue: null,
           input: false,
         },
+        assignedStoreId: {
+          type: "string",
+          required: false,
+          defaultValue: null,
+          input: false,
+        },
       },
     }),
   ],

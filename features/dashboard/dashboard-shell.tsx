@@ -1,0 +1,359 @@
+"use client"
+
+import { useEffect, useState, type ReactNode } from "react"
+import Link from "next/link"
+import { usePathname, useRouter } from "next/navigation"
+import {
+  Clock,
+  X,
+  Menu,
+  ShieldAlert,
+  Store,
+  type LucideIcon,
+} from "lucide-react"
+
+import { authClient } from "@/lib/auth-client"
+import { getDashboardHref } from "@/components/shared/Userinfo"
+import { Logo } from "@/components/shared/logo"
+import Userinfo from "@/components/shared/Userinfo"
+import { DashboardSidebarFooter } from "@/features/dashboard/dashboard-sidebar-footer"
+import { buttonVariants } from "@/components/ui/button"
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet"
+
+export interface DashboardNavItem {
+  href: string
+  label: string
+  icon: LucideIcon
+  enabled: boolean
+}
+
+const sidebarTitleClass =
+  "font-sans text-lg font-semibold not-italic tracking-tight text-[#0C5935] dark:text-[#F8FAF5]"
+
+const sidebarTitles = {
+  ADMIN: "Admin Panel",
+  CUSTOMER: "My Account",
+  MANAGER: "Store Management",
+}
+
+interface DashboardShellProps {
+  badgeLabel: string
+  homeHref: string
+  allowedRole: "CUSTOMER" | "MANAGER" | "ADMIN"
+  navLinks: DashboardNavItem[]
+  children: ReactNode
+}
+
+function DashboardNavList({
+  links,
+  pathname,
+  onNavigate,
+}: {
+  links: DashboardNavItem[]
+  pathname: string
+  onNavigate?: () => void
+}) {
+  return (
+    <nav
+      aria-label="Dashboard navigation"
+      className="flex flex-col gap-1 overflow-x-clip"
+    >
+      {links.map((item) => {
+        const Icon = item.icon
+        const isActive = pathname === item.href
+
+        if (!item.enabled) {
+          return (
+            <span
+              key={item.href}
+              aria-disabled="true"
+              title={item.label + " (coming soon)"}
+              className="flex cursor-not-allowed items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-[#536753] dark:text-muted-foreground"
+            >
+              <span className="flex items-center gap-3">
+                <Icon className="size-4 shrink-0" aria-hidden="true" />
+                <span data-sidebar-label>{item.label}</span>
+              </span>
+              <span
+                data-sidebar-label
+                className="shrink-0 rounded-md bg-black/5 px-1.5 py-0.5 text-[11px] font-medium dark:bg-white/10"
+              >
+                Soon
+              </span>
+            </span>
+          )
+        }
+
+        return (
+          <Link
+            key={item.href}
+            title={item.label}
+            href={item.href}
+            onClick={onNavigate}
+            aria-current={isActive ? "page" : undefined}
+            className={
+              isActive
+                ? "flex items-center gap-3 rounded-lg bg-[#0C5935] px-3 py-2.5 text-sm font-semibold text-white shadow-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring dark:bg-[#0C5935] dark:text-white"
+                : "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-[#16351F] transition-colors hover:bg-[#D6ECD8] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring dark:text-[#E2F0E5] dark:hover:bg-[#1A3525]"
+            }
+          >
+            <Icon
+              className={
+                isActive
+                  ? "size-4 shrink-0 text-[#C6EF65] dark:text-[#C6EF65]"
+                  : "size-4 shrink-0 text-[#3F634A] dark:text-[#9FC2AA]"
+              }
+              aria-hidden="true"
+            />
+            <span data-sidebar-label>{item.label}</span>
+          </Link>
+        )
+      })}
+    </nav>
+  )
+}
+
+function StatusGateCard({
+  icon: Icon,
+  title,
+  description,
+  tone = "neutral",
+}: {
+  icon: LucideIcon
+  title: string
+  description: string
+  tone?: "neutral" | "danger"
+}) {
+  return (
+    <div className="mx-auto my-8 max-w-md rounded-xl border border-border bg-card p-8 text-center shadow-sm">
+      <div
+        className={
+          tone === "danger"
+            ? "mx-auto flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive"
+            : "mx-auto flex size-12 items-center justify-center rounded-full bg-[#E8F4E7] text-primary dark:bg-muted dark:text-accent"
+        }
+      >
+        <Icon className="size-6" aria-hidden="true" />
+      </div>
+      <h1 className="mt-4 font-display text-2xl font-semibold">{title}</h1>
+      <p className="mt-2 text-sm text-muted-foreground">{description}</p>
+      <div className="mt-6 flex justify-center">
+        <Link
+          href="/"
+          className={buttonVariants({
+            variant: "outline",
+            className: "h-10 px-4",
+          })}
+        >
+          Back to Store
+        </Link>
+      </div>
+    </div>
+  )
+}
+
+export function DashboardShell({
+  badgeLabel,
+  homeHref,
+  allowedRole,
+  navLinks,
+  children,
+}: DashboardShellProps) {
+  const pathname = usePathname()
+  const router = useRouter()
+  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const { data: session, isPending, isRefetching } = authClient.useSession()
+  const user = session?.user
+
+  useEffect(() => {
+    if (!isPending && !isRefetching && !user) {
+      router.replace(`/login?next=${encodeURIComponent(pathname)}`)
+    }
+  }, [isPending, isRefetching, user, router, pathname])
+
+  if (isPending || !user) {
+    return (
+      <div className="flex min-h-svh flex-col bg-background text-foreground">
+        <div className="h-16 border-b border-border bg-card px-6 py-4">
+          <div className="h-8 w-40 animate-pulse rounded-md bg-muted" />
+        </div>
+        <div className="flex-1 p-6">
+          <div className="h-40 w-full animate-pulse rounded-xl bg-muted" />
+        </div>
+      </div>
+    )
+  }
+
+  const userRole = user.role ?? "CUSTOMER"
+  if (userRole !== allowedRole) {
+    return (
+      <div className="flex min-h-svh items-center justify-center bg-background p-6 text-foreground">
+        <div className="max-w-md rounded-xl border border-border bg-card p-8 text-center shadow-sm">
+          <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+            <ShieldAlert className="size-6" aria-hidden="true" />
+          </div>
+          <h1 className="mt-4 font-display text-2xl font-semibold">
+            Access Denied
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {allowedRole === "ADMIN"
+              ? "You do not have administrator permissions to view this page."
+              : "You do not have permission to view this dashboard."}
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link
+              href={getDashboardHref(userRole)}
+              className={buttonVariants({ className: "h-10 px-4" })}
+            >
+              My Dashboard
+            </Link>
+            <Link
+              href="/"
+              className={buttonVariants({
+                variant: "outline",
+                className: "h-10 px-4",
+              })}
+            >
+              Back to Store
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  let blockedContent: ReactNode = null
+  if (allowedRole === "MANAGER") {
+    if (user.managerStatus === "DEACTIVATED") {
+      blockedContent = (
+        <StatusGateCard
+          icon={ShieldAlert}
+          tone="danger"
+          title="Account Deactivated"
+          description="Your Store Manager account has been deactivated by an administrator. Store operations are disabled."
+        />
+      )
+    } else if (user.managerStatus !== "ACTIVE") {
+      blockedContent = (
+        <StatusGateCard
+          icon={Clock}
+          title="Approval Pending"
+          description="Your Store Manager account is awaiting administrator approval. Once approved and assigned to a store, your tools will unlock."
+        />
+      )
+    } else if (!user.assignedStoreId) {
+      blockedContent = (
+        <StatusGateCard
+          icon={Store}
+          title="Awaiting Store Assignment"
+          description="Your Store Manager account is active, but no grocery store has been assigned to you yet."
+        />
+      )
+    }
+  }
+
+  return (
+    <div className="flex min-h-svh flex-col bg-[#F8FAF5] text-foreground dark:bg-[#09150E]">
+      <header className="sticky top-0 z-40 border-b border-[#CBE5D4] bg-[#E0F3E6]/95 backdrop-blur-sm dark:border-[#1E3B29] dark:bg-[#0D1E14]/95">
+        <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            {!blockedContent && (
+              <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+                <SheetTrigger
+                  aria-label="Open dashboard navigation"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring lg:hidden"
+                >
+                  <Menu className="size-5" aria-hidden="true" />
+                </SheetTrigger>
+
+                <SheetContent className="right-auto left-0 overflow-y-auto border-r border-l-0 border-[#D1E5D2] bg-[#E8F4E7] data-ending-style:-translate-x-full data-starting-style:-translate-x-full dark:border-[#1E3B29] dark:bg-[#112419]">
+                  <SheetHeader>
+                    <SheetTitle className={sidebarTitleClass}>
+                      {sidebarTitles[allowedRole]}
+                    </SheetTitle>
+                  </SheetHeader>
+
+                  <div className="my-4 min-h-0 flex-1 overflow-y-auto">
+                    <DashboardNavList
+                      links={navLinks}
+                      pathname={pathname}
+                      onNavigate={() => setMobileOpen(false)}
+                    />
+                  </div>
+
+                  <DashboardSidebarFooter
+                    onNavigate={() => setMobileOpen(false)}
+                  />
+                </SheetContent>
+              </Sheet>
+            )}
+
+            <Link
+              href={homeHref}
+              className="flex items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <Logo />
+            </Link>
+
+            <span className="hidden rounded-md bg-[#0C5935] px-2 py-0.5 text-xs font-semibold text-[#C6EF65] sm:inline-block dark:bg-[#16834A]/30 dark:text-[#C6EF65]">
+              {badgeLabel}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <Userinfo variant="desktop" />
+          </div>
+        </div>
+      </header>
+
+      <div className="flex flex-1">
+        {!blockedContent && (
+          <aside
+            id="dashboard-sidebar"
+            aria-label={badgeLabel + " sidebar"}
+            data-collapsed={!sidebarOpen}
+            className="sticky top-16 hidden h-[calc(100svh-4rem)] w-64 shrink-0 flex-col overflow-x-hidden overflow-y-auto border-r border-[#D1E5D2] bg-[#E8F4E7] p-4 whitespace-nowrap transition-[width] duration-300 ease-in-out data-[collapsed=true]:w-18.5 motion-reduce:transition-none lg:flex dark:border-[#1E3B29] dark:bg-[#112419] **:data-sidebar-label:transition-opacity **:data-sidebar-label:delay-150 **:data-sidebar-label:duration-150 data-[collapsed=true]:**:data-sidebar-label:opacity-0 data-[collapsed=true]:**:data-sidebar-label:delay-0 motion-reduce:**:data-sidebar-label:transition-none"
+          >
+            <div className="mb-3 flex items-center border-b border-[#D1E5D2] pb-3 dark:border-[#1E3B29]">
+              <span
+                data-sidebar-label
+                className={`${sidebarTitleClass} min-w-0 flex-1 overflow-hidden indent-3`}
+              >
+                {sidebarTitles[allowedRole]}
+              </span>
+              <button
+                type="button"
+                aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+                aria-controls="dashboard-sidebar"
+                aria-expanded={sidebarOpen}
+                onClick={() => setSidebarOpen((open) => !open)}
+                className="grid size-10 shrink-0 place-items-center rounded-lg transition-colors hover:bg-[#D6ECD8] focus-visible:outline-2 focus-visible:outline-ring dark:hover:bg-[#1A3525]"
+              >
+                {sidebarOpen ? (
+                  <X className="size-5" aria-hidden="true" />
+                ) : (
+                  <Menu className="size-5" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+            <div className="mb-4 min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+              <DashboardNavList links={navLinks} pathname={pathname} />
+            </div>
+            <DashboardSidebarFooter />
+          </aside>
+        )}
+
+        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
+          {blockedContent ?? children}
+        </main>
+      </div>
+    </div>
+  )
+}
