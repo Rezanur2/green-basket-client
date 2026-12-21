@@ -4,7 +4,7 @@ import { useState } from "react"
 import Link from "next/link"
 import { Menu, ShoppingCart } from "lucide-react"
 
-import { buttonVariants } from "@/components/ui/button"
+import { authClient } from "@/lib/auth-client"
 import { Logo } from "@/components/shared/logo"
 import {
   Sheet,
@@ -13,33 +13,27 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
-
-export interface NavbarUser {
-  name: string
-  role: "CUSTOMER" | "MANAGER" | "ADMIN"
-}
+import Userinfo, { getDashboardHref } from "./Userinfo"
 
 interface NavbarProps {
-  user?: NavbarUser | null
   cartCount?: number
   activePath?: string
 }
 
 export function Navbar({
-  user = null,
   cartCount = 0,
   activePath = "/",
 }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const { data: session } = authClient.useSession()
+  const sessionUser = session?.user as { role?: string | null } | undefined
 
   const navLinks = [
     { href: "/", label: "Home" },
     { href: "/shop", label: "Shop" },
   ]
 
-  const dashboardHref = user
-    ? `/dashboard/${user.role.toLowerCase()}`
-    : "/dashboard"
+  const dashboardHref = getDashboardHref(sessionUser?.role)
 
   return (
     <header className="sticky top-0 z-40 border-b border-secondary/10 bg-linear-to-r from-[#E0F3E6] via-[#FAFCF5] to-[#EFF7DA] dark:border-border dark:from-background dark:via-background dark:to-background">
@@ -69,7 +63,7 @@ export function Navbar({
               </Link>
             )
           })}
-          {user && (
+          {sessionUser && (
             <Link
               href={dashboardHref}
               className="border-b-2 border-transparent py-2 text-sm font-semibold text-foreground transition-colors hover:text-secondary dark:hover:text-accent active:brightness-90 focus-visible:outline-2 focus-visible:outline-ring"
@@ -92,38 +86,7 @@ export function Navbar({
             </span>
           </Link>
 
-          {user ? (
-            <Link
-              href={dashboardHref}
-              className={buttonVariants({
-                variant: "outline",
-                className: "max-md:hidden h-10 dark:hover:text-accent focus-visible:ring-ring!",
-              })}
-            >
-              {user.name}
-            </Link>
-          ) : (
-            <>
-              <Link
-                href="/login"
-                className={buttonVariants({
-                  variant: "outline",
-                  className:
-                    "max-md:hidden h-10 rounded-full border-transparent bg-transparent px-4 text-secondary shadow-none hover:bg-[#CBE8D2]! hover:text-secondary dark:hover:text-accent dark:hover:bg-muted! active:brightness-90 dark:text-accent focus-visible:ring-ring!",
-                })}
-              >
-                Login
-              </Link>
-              <Link
-                href="/register"
-                className={buttonVariants({
-                  className: "max-md:hidden h-10 rounded-full px-5 bg-secondary text-secondary-foreground hover:bg-primary! dark:bg-accent dark:text-accent-foreground dark:hover:bg-[#DAFF91]! active:brightness-90 focus-visible:ring-ring!",
-                })}
-              >
-                Register
-              </Link>
-            </>
-          )}
+          <Userinfo variant="desktop" />
 
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger
@@ -162,7 +125,7 @@ export function Navbar({
                     </Link>
                   )
                 })}
-                {user && (
+                {sessionUser && (
                   <Link
                     href={dashboardHref}
                     onClick={() => setMobileOpen(false)}
@@ -173,30 +136,10 @@ export function Navbar({
                 )}
               </nav>
 
-              {!user && (
-                <div className="mt-auto grid grid-cols-2 gap-2.5 border-t border-border pt-4">
-                  <Link
-                    href="/login"
-                    onClick={() => setMobileOpen(false)}
-                    className={buttonVariants({
-                      variant: "outline",
-                      className:
-                        "h-10 border-[#C5C7C3] bg-card text-secondary hover:bg-[#CBE8D2]! hover:text-secondary dark:hover:text-accent dark:hover:bg-muted! active:brightness-90 dark:text-accent focus-visible:ring-ring!",
-                    })}
-                  >
-                    Login
-                  </Link>
-                  <Link
-                    href="/register"
-                    onClick={() => setMobileOpen(false)}
-                    className={buttonVariants({
-                      className: "h-10 hover:bg-secondary! dark:hover:bg-[#DAFF91]! active:brightness-90 focus-visible:ring-ring!",
-                    })}
-                  >
-                    Register
-                  </Link>
-                </div>
-              )}
+              <Userinfo
+                variant="mobile"
+                onAction={() => setMobileOpen(false)}
+              />
             </SheetContent>
           </Sheet>
         </div>
