@@ -2,10 +2,13 @@
 
 import { useState, type FormEvent } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react"
 
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { GoogleIcon } from "./google-icon"
+import { authClient } from "@/lib/auth-client"
 
 const linkStyle =
   "rounded-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
@@ -13,11 +16,12 @@ const inputStyle =
   "h-11 w-full rounded-md border border-foreground/25 bg-card px-3 text-base transition-colors placeholder:text-muted-foreground focus:border-ring focus:outline-2 focus-visible:outline-ring/30 aria-invalid:border-destructive sm:text-sm"
 
 export function LoginForm() {
+  const router = useRouter()
   const [showPassword, setShowPassword] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [message, setMessage] = useState("")
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     const formData = new FormData(event.currentTarget)
@@ -37,18 +41,40 @@ export function LoginForm() {
     }
 
     setErrors(nextErrors)
-    setMessage("")
 
     if (Object.keys(nextErrors).length > 0) {
       return
     }
 
-    // TODO: Uncomment and pass loginData to Better Auth sign-in.
-    // const loginData = {
-    //   email,
-    //   password,
-    // }
-    setMessage("Login is not available yet.")
+    setIsSubmitting(true)
+    try {
+      const { data, error } = await authClient.signIn.email({
+        email,
+        password,
+      })
+
+      if (error) {
+        toast.error("Sign in failed", {
+          description:
+            error.message || "Check your email and password and try again.",
+        })
+        return
+      }
+
+      if (data) {
+        toast.success("Welcome back!", {
+          description: "You are signed in to GreenBasket.",
+        })
+        router.push("/")
+        router.refresh()
+      }
+    } catch {
+      toast.error("Connection error", {
+        description: "Unable to sign in right now. Please try again.",
+      })
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -92,7 +118,9 @@ export function LoginForm() {
             className={linkStyle}
             onClick={(event) => {
               event.preventDefault()
-              setMessage("Password recovery is not available yet.")
+              toast.warning("Password recovery unavailable", {
+                description: "Password reset will be enabled soon.",
+              })
             }}
           >
             Forgot password?
@@ -127,14 +155,11 @@ export function LoginForm() {
 
       <Button
         type="submit"
+        disabled={isSubmitting}
         className="h-12! w-full font-semibold hover:bg-secondary! dark:hover:bg-[#DAFF91]! dark:hover:text-[#202820]!"
       >
-        Login <ArrowRight />
+        {isSubmitting ? "Logging in..." : "Login"} <ArrowRight />
       </Button>
-
-      <p role="status" className="text-center text-sm empty:hidden">
-        {message}
-      </p>
 
       <div className="flex items-center gap-4 text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
         or
@@ -144,7 +169,11 @@ export function LoginForm() {
         type="button"
         variant="outline"
         className="h-12! w-full bg-card"
-        onClick={() => setMessage("Google sign-in is not available yet.")}
+        onClick={() =>
+          toast.warning("Google sign-in unavailable", {
+            description: "Google OAuth will be enabled soon.",
+          })
+        }
       >
         <GoogleIcon />
         Continue with Google

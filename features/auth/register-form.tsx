@@ -2,10 +2,13 @@
 
 import { useState, type FormEvent } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { ArrowRight, Eye, EyeOff, ImageIcon, LockKeyhole, Mail } from "lucide-react"
 
+import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { GoogleIcon } from "./google-icon"
+import { authClient } from "@/lib/auth-client"
 
 const roles = [
   {
@@ -28,11 +31,12 @@ const passwordHint =
   "Use at least 6 characters with an uppercase and a lowercase letter."
 
 export function RegisterForm() {
+  const router = useRouter()
   const [showPassword, setShowPassword] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
-  const [message, setMessage] = useState("")
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
 
     const formData = new FormData(event.currentTarget)
@@ -69,6 +73,9 @@ export function RegisterForm() {
     } else if (!/^https?:\/\//i.test(photoUrl) || !URL.canParse(photoUrl)) {
       nextErrors.photoUrl =
         "Enter a valid photo URL starting with https:// or http://."
+    } else if (["ibb.co", "ibb.co.com"].includes(new URL(photoUrl).hostname)) {
+      nextErrors.photoUrl =
+        "Copy the Direct link from ImgBB and paste it here instead of the page link."
     }
 
     if (role !== "CUSTOMER" && role !== "MANAGER") {
@@ -76,21 +83,48 @@ export function RegisterForm() {
     }
 
     setErrors(nextErrors)
-    setMessage("")
 
     if (Object.keys(nextErrors).length > 0) {
       return
     }
 
-    // TODO: Uncomment and pass registerData to Better Auth sign-up.
-    // const registerData = {
-    //   name,
-    //   email,
-    //   password,
-    //   photoUrl,
-    //   role,
-    // }
-    setMessage("Registration is not available yet.")
+    if (role === "MANAGER") {
+      toast.warning("Store Manager signup pending", {
+        description: "Manager role approval will be enabled soon.",
+      })
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      const { data, error } = await authClient.signUp.email({
+        name,
+        email,
+        password,
+        image: photoUrl,
+      })
+
+      if (error) {
+        toast.error("Registration failed", {
+          description:
+            error.message || "Please check your details and try again.",
+        })
+        return
+      }
+
+      if (data) {
+        toast.success("Account created", {
+          description: "Please sign in to start shopping with GreenBasket.",
+        })
+        router.push("/login")
+      }
+    } catch {
+      toast.error("Connection error", {
+        description: "Unable to register right now. Please try again.",
+      })
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -234,14 +268,11 @@ export function RegisterForm() {
 
       <Button
         type="submit"
+        disabled={isSubmitting}
         className="h-12! w-full font-semibold hover:bg-secondary! dark:hover:bg-[#DAFF91]! dark:hover:text-[#202820]!"
       >
-        Register <ArrowRight />
+        {isSubmitting ? "Registering..." : "Register"} <ArrowRight />
       </Button>
-
-      <p role="status" className="text-center text-sm empty:hidden">
-        {message}
-      </p>
 
       <div className="flex items-center gap-4 text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
         or
@@ -251,7 +282,11 @@ export function RegisterForm() {
         type="button"
         variant="outline"
         className="h-12! w-full bg-card"
-        onClick={() => setMessage("Google sign-in is not available yet.")}
+        onClick={() =>
+          toast.warning("Google sign-in unavailable", {
+            description: "Google OAuth will be enabled soon.",
+          })
+        }
       >
         <GoogleIcon />
         Continue with Google
