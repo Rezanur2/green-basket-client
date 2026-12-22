@@ -15,8 +15,8 @@ import {
 
 const MANAGER_LINKS: DashboardNavItem[] = [
   { href: "/dashboard/manager", label: "Overview", icon: LayoutDashboard, enabled: true },
-  { href: "/dashboard/manager/store", label: "My Store", icon: Store, enabled: false },
-  { href: "/dashboard/manager/add-product", label: "Add Products", icon: PlusSquare, enabled: false },
+  { href: "/dashboard/manager/store", label: "My Store", icon: Store, enabled: true },
+  { href: "/dashboard/manager/add-product", label: "Add Products", icon: PlusSquare, enabled: true },
   { href: "/dashboard/manager/orders", label: "Manage Orders", icon: ClipboardList, enabled: false },
 ]
 
