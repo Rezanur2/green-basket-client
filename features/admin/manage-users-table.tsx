@@ -104,6 +104,7 @@ function RoleSelect({
   return (
     <div title={disabledReason}>
       <Select
+        modal={false}
         value={user.role}
         disabled={isDisabled}
         onValueChange={(value) => {
@@ -356,13 +357,29 @@ export function ManageUsersTable() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-sans text-2xl font-semibold tracking-tight sm:text-3xl">
-          Manage Users
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Review accounts, update roles and check manager status.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-sans text-2xl font-semibold tracking-tight sm:text-3xl">
+            Manage Users
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Review accounts, update roles and check manager status.
+          </p>
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setReloadTick((n) => n + 1)}
+          disabled={loading || updatingUserId !== null}
+          className="gap-2"
+        >
+          <RefreshCw
+            className={`size-4 ${loading ? "motion-safe:animate-spin" : ""}`}
+            aria-hidden="true"
+          />
+          {loading ? "Refreshing..." : "Refresh"}
+        </Button>
       </div>
 
       {showInitialSkeleton && (
