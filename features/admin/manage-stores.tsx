@@ -8,7 +8,8 @@ import {
   ChevronRight,
   CircleCheck,
   CirclePause,
-  Pencil,
+  MapPin,
+  Phone,
   Power,
   RefreshCw,
   Search,
@@ -16,17 +17,21 @@ import {
   X,
 } from "lucide-react"
 import { motion, useReducedMotion } from "motion/react"
+import { toast } from "sonner"
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { StoreDialog } from "./store-dialog"
 
 type StatusFilter = "all" | "true" | "false"
@@ -80,6 +85,8 @@ export function ManageStores() {
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
   const [currentPage, setCurrentPage] = useState(1)
+  const [statusTarget, setStatusTarget] = useState<StoreEntry | null>(null)
+  const [updatingStatus, setUpdatingStatus] = useState(false)
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -185,6 +192,55 @@ export function ManageStores() {
     setReloadTick((n) => n + 1)
   }
 
+  async function handleConfirmStatusChange() {
+    if (!statusTarget || updatingStatus) return
+
+    const nextActive = !statusTarget.isActive
+    setUpdatingStatus(true)
+    try {
+      const res = await fetch(`/api/v1/admin/stores/${statusTarget.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ isActive: nextActive }),
+      })
+
+      if (res.status === 401) {
+        router.replace("/login")
+        return
+      }
+
+      const body = (await res.json()) as {
+        success?: boolean
+        message?: string
+      }
+
+      if (!res.ok) {
+        toast.error("Could not update store status", {
+          description: body.message || "Please try again.",
+        })
+        return
+      }
+
+      toast.success(
+        nextActive ? "Store activated" : "Store deactivated",
+        {
+          description: nextActive
+            ? `${statusTarget.name} is now active for customers and assigned managers.`
+            : `${statusTarget.name} is now inactive. Products, orders, and manager assignments are preserved.`,
+        }
+      )
+      setStatusTarget(null)
+      setReloadTick((n) => n + 1)
+    } catch {
+      toast.error("Connection error", {
+        description: "Unable to update store status right now.",
+      })
+    } finally {
+      setUpdatingStatus(false)
+    }
+  }
+
   const showInitialSkeleton = loading && !hasLoaded
   const totalPages = Math.max(1, meta.totalPages)
   const safePage = Math.min(meta.page, totalPages)
@@ -193,142 +249,106 @@ export function ManageStores() {
   const hasActiveFilters = Boolean(debouncedSearch || statusFilter !== "all")
 
   const summaries = [
-    {
-      label: "Total stores",
-      count: hasLoaded ? meta.counts.total : undefined,
-      icon: Store,
-      tone: "bg-primary/10 text-secondary dark:text-primary",
-    },
-    {
-      label: "Active",
-      count: hasLoaded ? meta.counts.active : undefined,
-      icon: CircleCheck,
-      tone: "bg-[#E8F4E7] text-[#0C5935] dark:bg-primary/15 dark:text-primary",
-    },
-    {
-      label: "Inactive",
-      count: hasLoaded ? meta.counts.inactive : undefined,
-      icon: CirclePause,
-      tone: "bg-muted text-muted-foreground",
-    },
-  ]
+    { value: "all", label: "Total Stores", count: meta.counts.total, icon: Store },
+    { value: "true", label: "Active", count: meta.counts.active, icon: CircleCheck },
+    { value: "false", label: "Inactive", count: meta.counts.inactive, icon: CirclePause },
+  ] as const
 
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          Manage Stores
-        </h1>
-        <StoreDialog onCreated={handleStoreCreated} />
+        <div>
+          <h1 className="font-sans text-2xl font-semibold tracking-tight sm:text-3xl">
+            Manage Stores
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Add stores, edit details and manage store status.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={loading}
+            onClick={() => setReloadTick((n) => n + 1)}
+            className="h-10 gap-2"
+          >
+            <RefreshCw
+              aria-hidden="true"
+              className={loading ? "motion-safe:animate-spin" : undefined}
+            />
+            Refresh
+          </Button>
+          <StoreDialog onCreated={handleStoreCreated} />
+        </div>
       </header>
 
-      <dl className="grid grid-cols-3 gap-2 sm:gap-4">
-        {summaries.map(({ label, count, icon: Icon, tone }, index) => (
-          <motion.div
-            key={label}
-            initial={reduceMotion ? false : { opacity: 0, y: 5 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{
-              duration: reduceMotion ? 0 : 0.2,
-              delay: reduceMotion ? 0 : index * 0.04,
-            }}
-            className="relative rounded-xl border border-border bg-card px-1.5 py-4 text-center shadow-xs sm:px-5 sm:text-left"
-          >
-            <dt className="flex flex-col items-center gap-2 text-xs font-medium text-foreground sm:items-start sm:text-sm">
-              <span
-                className={`grid size-8 place-items-center rounded-lg sm:absolute sm:top-1/2 sm:right-4 sm:size-10 sm:-translate-y-1/2 ${tone}`}
-              >
-                <Icon className="size-4 sm:size-5" aria-hidden="true" />
-              </span>
-              {label}
-            </dt>
-            <dd className="mt-1 text-2xl font-semibold tabular-nums sm:text-3xl">
-              {count ?? (
-                <>
-                  <span aria-hidden="true">—</span>
-                  <span className="sr-only">Unavailable</span>
-                </>
-              )}
-            </dd>
-          </motion.div>
-        ))}
-      </dl>
-
-      <section
-        aria-labelledby="store-directory"
+      <motion.section
+        aria-label="Store directory"
+        initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: reduceMotion ? 0 : 0.25, ease: "easeOut" }}
         className="overflow-hidden rounded-xl border border-border bg-card shadow-xs"
       >
-        <div className="flex flex-col gap-4 p-4 sm:p-5 xl:flex-row xl:items-center xl:justify-between">
-          <h2
-            id="store-directory"
-            className="text-lg font-semibold tracking-tight"
+        <div className="space-y-4 p-4 sm:p-5">
+          <div
+            role="group"
+            aria-label="Filter by status"
+            className="grid grid-cols-3 gap-2 xl:gap-4"
           >
-            Store directory
-          </h2>
-          <div className="grid grid-cols-2 gap-2 sm:flex">
-            <div className="relative col-span-2 min-w-0 sm:flex-1 xl:w-72">
-              <Search
-                aria-hidden="true"
-                className="absolute top-3 left-3 size-4 text-muted-foreground"
-              />
-              <Input
-                type="search"
-                aria-label="Search stores"
-                placeholder="Search by name or address"
-                value={searchQuery}
-                onChange={(e) => handleSearchChange(e.target.value)}
-                className="h-10 pr-9 pl-9 text-sm"
-              />
-              {searchQuery && (
-                <button
+            {summaries.map(({ value, label, count, icon: Icon }) => {
+              const selected = statusFilter === value
+              return (
+                <motion.button
                   type="button"
-                  aria-label="Clear search"
-                  onClick={() => handleSearchChange("")}
-                  className="absolute inset-y-0 right-0 grid w-9 place-items-center rounded-lg text-muted-foreground hover:text-foreground"
+                  key={value}
+                  aria-pressed={selected}
+                  onClick={() => handleStatusChange(selected ? "all" : value)}
+                  whileHover={reduceMotion ? undefined : { y: -2 }}
+                  whileTap={reduceMotion ? undefined : { scale: 0.99 }}
+                  transition={{ duration: 0.16, ease: "easeOut" }}
+                  className={`flex min-h-20 items-center justify-center gap-1 rounded-xl border px-1 py-3 text-center transition-colors hover:border-primary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none sm:min-h-24 sm:gap-2 sm:px-2 xl:justify-start xl:gap-3 xl:px-4 xl:text-left ${
+                    selected
+                      ? "border-primary bg-[#E8F4E7] text-secondary dark:bg-primary/10 dark:text-primary"
+                      : "border-border bg-background hover:bg-primary/5"
+                  }`}
                 >
-                  <X className="size-4" />
-                </button>
-              )}
-            </div>
-            <Select
-              value={statusFilter}
-              onValueChange={(value) => {
-                if (value === "all" || value === "true" || value === "false") {
-                  handleStatusChange(value)
-                }
-              }}
-            >
-              <SelectTrigger
-                aria-label="Filter by status"
-                className="h-10! w-full text-xs sm:w-36 sm:text-sm"
+                  <span className="hidden size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-secondary md:grid dark:text-primary">
+                    <Icon className="size-5" aria-hidden="true" />
+                  </span>
+                  <span className="flex flex-col gap-1">
+                    <span className="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
+                      {hasLoaded ? count : "—"}
+                    </span>
+                    <span className="text-xs font-medium sm:text-sm">{label}</span>
+                  </span>
+                </motion.button>
+              )
+            })}
+          </div>
+          <div className="relative min-w-0">
+            <Search
+              aria-hidden="true"
+              className="absolute top-3 left-3 size-4 text-muted-foreground"
+            />
+            <Input
+              type="search"
+              aria-label="Search stores"
+              placeholder="Search by name or address"
+              value={searchQuery}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              className="h-10 pr-9 pl-9 text-sm"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                aria-label="Clear search"
+                onClick={() => handleSearchChange("")}
+                className="absolute inset-y-0 right-0 grid w-9 place-items-center rounded-lg text-muted-foreground hover:text-foreground"
               >
-                <SelectValue>
-                  {statusFilter === "all"
-                    ? "All statuses"
-                    : statusFilter === "true"
-                      ? "Active"
-                      : "Inactive"}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent align="end" alignItemWithTrigger={false}>
-                <SelectItem value="all">All statuses</SelectItem>
-                <SelectItem value="true">Active</SelectItem>
-                <SelectItem value="false">Inactive</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={loading}
-              onClick={() => setReloadTick((n) => n + 1)}
-              className="h-10 gap-2"
-            >
-              <RefreshCw
-                aria-hidden="true"
-                className={loading ? "animate-spin" : undefined}
-              />
-              Refresh
-            </Button>
+                <X className="size-4" />
+              </button>
+            )}
           </div>
         </div>
         <div className="hidden grid-cols-[1.3fr_1.2fr_1fr_6rem_11rem] gap-3 border-y bg-muted/60 px-5 py-3 text-xs font-semibold xl:grid">
@@ -367,12 +387,12 @@ export function ManageStores() {
           </div>
         ) : stores.length ? (
           <ul
-            className={`divide-y transition-opacity ${loading ? "opacity-60" : ""}`}
+            className={`motion-safe:transition-opacity max-xl:space-y-3 max-xl:px-3 max-xl:pb-4 sm:max-xl:px-5 xl:divide-y ${loading ? "opacity-80" : ""}`}
           >
             {stores.map((store) => (
               <li
                 key={store.id}
-                className="grid gap-3 p-4 text-sm wrap-anywhere sm:p-5 xl:grid-cols-[1.3fr_1.2fr_1fr_6rem_11rem] xl:items-center"
+                className="grid grid-cols-[1fr_auto] items-center gap-3 p-4 text-sm wrap-anywhere max-xl:rounded-xl max-xl:border max-xl:bg-card max-xl:shadow-xs sm:p-5 xl:grid-cols-[1.3fr_1.2fr_1fr_6rem_11rem]"
               >
                 <div className="flex items-center gap-3 font-semibold">
                   <Avatar className="size-10 rounded-lg">
@@ -387,24 +407,40 @@ export function ManageStores() {
                   </Avatar>
                   {store.name}
                 </div>
-                <span>{store.address || "—"}</span>
-                <span>{store.phone || "—"}</span>
+                <span className="max-xl:col-span-2 max-xl:flex max-xl:gap-2 max-xl:text-muted-foreground">
+                  <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 xl:hidden" />
+                  {store.address || "—"}
+                </span>
+                <span className="max-xl:col-span-2 max-xl:flex max-xl:gap-2 max-xl:text-muted-foreground">
+                  <Phone aria-hidden="true" className="mt-0.5 size-4 shrink-0 xl:hidden" />
+                  {store.phone || "—"}
+                </span>
                 <span
-                  className={
+                  className={`max-xl:col-start-2 max-xl:row-start-1 max-xl:rounded-full max-xl:px-2.5 max-xl:py-1 max-xl:text-xs ${
                     store.isActive
-                      ? "font-medium text-secondary dark:text-primary"
-                      : "text-muted-foreground"
-                  }
+                      ? "font-medium text-secondary max-xl:bg-primary/10 dark:text-primary"
+                      : "text-muted-foreground max-xl:bg-muted max-xl:font-medium"
+                  }`}
                 >
                   {store.isActive ? "Active" : "Inactive"}
                 </span>
-                <div className="flex gap-2 xl:justify-end">
-                  <Button disabled variant="outline" title="Coming soon">
-                    <Pencil />
-                    Edit
-                  </Button>
-                  <Button disabled variant="outline" title="Coming soon">
-                    <Power />
+                <div className="grid grid-cols-2 gap-2 max-xl:col-span-2 max-xl:[&>button]:h-10 max-xl:[&>button]:px-1 xl:flex xl:justify-end">
+                  <StoreDialog
+                    store={store}
+                    onUpdated={() => setReloadTick((n) => n + 1)}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={updatingStatus}
+                    onClick={() => setStatusTarget(store)}
+                    className={
+                      store.isActive
+                        ? "max-xl:border-destructive/30 max-xl:text-destructive max-xl:hover:bg-destructive/10 max-xl:hover:text-destructive"
+                        : "max-xl:border-primary/30 max-xl:text-secondary max-xl:hover:bg-primary/10 max-xl:hover:text-secondary dark:max-xl:text-primary dark:max-xl:hover:text-primary"
+                    }
+                  >
+                    <Power aria-hidden="true" />
                     {store.isActive ? "Deactivate" : "Activate"}
                   </Button>
                 </div>
@@ -442,7 +478,7 @@ export function ManageStores() {
           </div>
         )}
         {!showInitialSkeleton && !error && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 text-sm sm:px-5">
+          <div className="flex flex-col items-center justify-between gap-3 border-t px-3 py-4 text-sm sm:flex-row sm:px-5">
             <p role="status" className="text-muted-foreground tabular-nums">
               Showing {showingFrom}–{showingTo} of {meta.total}{" "}
               {meta.total === 1 ? "store" : "stores"}
@@ -454,7 +490,7 @@ export function ManageStores() {
                 size="sm"
                 disabled={safePage <= 1 || loading}
                 onClick={() => setCurrentPage(safePage - 1)}
-                className="h-8 gap-1 px-2.5 text-xs"
+                className="h-10 gap-1 px-2.5 text-xs sm:h-9 sm:text-sm"
               >
                 <ChevronLeft className="size-3.5" aria-hidden="true" />
                 <span>Previous</span>
@@ -468,7 +504,7 @@ export function ManageStores() {
                 size="sm"
                 disabled={safePage >= totalPages || loading}
                 onClick={() => setCurrentPage(safePage + 1)}
-                className="h-8 gap-1 px-2.5 text-xs"
+                className="h-10 gap-1 px-2.5 text-xs sm:h-9 sm:text-sm"
               >
                 <span>Next</span>
                 <ChevronRight className="size-3.5" aria-hidden="true" />
@@ -476,7 +512,45 @@ export function ManageStores() {
             </nav>
           </div>
         )}
-      </section>
+      </motion.section>
+
+      <AlertDialog
+        open={Boolean(statusTarget)}
+        onOpenChange={(open) => {
+          if (!open && !updatingStatus) setStatusTarget(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {statusTarget?.isActive
+                ? `Deactivate ${statusTarget.name}?`
+                : `Activate ${statusTarget?.name ?? "store"}?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {statusTarget?.isActive
+                ? "Deactivating this store blocks new customer orders and prevents assigned managers from adding, editing, or deleting products. Existing products, orders, manager accounts, and store assignments are preserved."
+                : "Reactivating this store makes it available again for customer orders and restores product management access for active assigned managers."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={updatingStatus}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant={statusTarget?.isActive ? "destructive" : "default"}
+              disabled={updatingStatus}
+              onClick={handleConfirmStatusChange}
+            >
+              {updatingStatus
+                ? "Updating..."
+                : statusTarget?.isActive
+                  ? "Deactivate store"
+                  : "Activate store"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

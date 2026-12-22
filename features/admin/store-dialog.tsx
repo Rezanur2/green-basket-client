@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
-import { ImageIcon, Plus } from "lucide-react"
+import { ImageIcon, Pencil, Plus } from "lucide-react"
 import { toast } from "sonner"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -24,9 +24,27 @@ function isLogoUrl(url: string) {
   return /^https?:\/\//i.test(url) && URL.canParse(url)
 }
 
-function StoreForm({ onCreated }: { onCreated: () => void }) {
+export interface StoreDialogValues {
+  id: string
+  name: string
+  logoUrl?: string
+  description?: string
+  address?: string
+  phone?: string
+}
+
+function StoreForm({
+  store,
+  onSuccess,
+}: {
+  store?: StoreDialogValues
+  onSuccess: () => void
+}) {
   const router = useRouter()
-  const [preview, setPreview] = useState("")
+  const isEditing = Boolean(store)
+  const [preview, setPreview] = useState(
+    store?.logoUrl && isLogoUrl(store.logoUrl) ? store.logoUrl : ""
+  )
   const [submitting, setSubmitting] = useState(false)
   const [errors, setErrors] = useState<{
     name?: string
@@ -82,8 +100,11 @@ function StoreForm({ onCreated }: { onCreated: () => void }) {
 
     setSubmitting(true)
     try {
-      const res = await fetch("/api/v1/admin/stores", {
-        method: "POST",
+      const endpoint = store
+        ? `/api/v1/admin/stores/${store.id}`
+        : "/api/v1/admin/stores"
+      const res = await fetch(endpoint, {
+        method: store ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
         body: JSON.stringify(details),
@@ -101,23 +122,30 @@ function StoreForm({ onCreated }: { onCreated: () => void }) {
       }
 
       if (!res.ok) {
-        toast.error("Could not create store", {
-          description:
-            body.message || "Please check the store details and try again.",
-        })
+        toast.error(
+          isEditing ? "Could not update store" : "Could not create store",
+          {
+            description:
+              body.message || "Please check the store details and try again.",
+          }
+        )
         return
       }
 
-      toast.success("Store created", {
-        description: `${body.data?.name || details.name} has been added.`,
+      toast.success(isEditing ? "Store updated" : "Store created", {
+        description: `${body.data?.name || details.name} has been ${
+          isEditing ? "updated" : "added"
+        }.`,
       })
       form.reset()
       setPreview("")
       setErrors({})
-      onCreated()
+      onSuccess()
     } catch {
       toast.error("Connection error", {
-        description: "Unable to create the store right now.",
+        description: isEditing
+          ? "Unable to update the store right now."
+          : "Unable to create the store right now.",
       })
     } finally {
       setSubmitting(false)
@@ -144,6 +172,7 @@ function StoreForm({ onCreated }: { onCreated: () => void }) {
           id="store-name"
           name="name"
           required
+          defaultValue={store?.name ?? ""}
           autoComplete="organization"
           className="h-10"
           aria-invalid={!!errors.name}
@@ -179,6 +208,7 @@ function StoreForm({ onCreated }: { onCreated: () => void }) {
             type="url"
             id="store-logo"
             name="logoUrl"
+            defaultValue={store?.logoUrl ?? ""}
             placeholder="https://…"
             className="h-10"
             aria-invalid={!!errors.logoUrl}
@@ -202,6 +232,7 @@ function StoreForm({ onCreated }: { onCreated: () => void }) {
           id="store-description"
           name="description"
           rows={3}
+          defaultValue={store?.description ?? ""}
           className="max-h-32 resize-y"
           aria-invalid={!!errors.description}
           aria-describedby="description-error"
@@ -221,6 +252,7 @@ function StoreForm({ onCreated }: { onCreated: () => void }) {
         <Input
           id="store-address"
           name="address"
+          defaultValue={store?.address ?? ""}
           autoComplete="street-address"
           className="h-10"
           aria-invalid={!!errors.address}
@@ -241,6 +273,7 @@ function StoreForm({ onCreated }: { onCreated: () => void }) {
         <Input
           id="store-phone"
           name="phone"
+          defaultValue={store?.phone ?? ""}
           autoComplete="tel"
           type="tel"
           className="h-10"
@@ -267,37 +300,67 @@ function StoreForm({ onCreated }: { onCreated: () => void }) {
           Cancel
         </DialogClose>
         <Button type="submit" className="h-10" disabled={submitting}>
-          {submitting ? "Saving..." : "Save store"}
+          {submitting
+            ? "Saving..."
+            : isEditing
+              ? "Save changes"
+              : "Save store"}
         </Button>
       </DialogFooter>
     </form>
   )
 }
 
-export function StoreDialog({ onCreated }: { onCreated?: () => void }) {
+export function StoreDialog({
+  store,
+  onCreated,
+  onUpdated,
+}: {
+  store?: StoreDialogValues
+  onCreated?: () => void
+  onUpdated?: () => void
+}) {
   const [open, setOpen] = useState(false)
+  const isEditing = Boolean(store)
 
-  function handleCreated() {
+  function handleSuccess() {
     setOpen(false)
-    onCreated?.()
+    if (isEditing) {
+      onUpdated?.()
+    } else {
+      onCreated?.()
+    }
   }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger render={<Button className="h-10 gap-2 px-4" />}>
-        <Plus aria-hidden="true" />
-        Add Store
-      </DialogTrigger>
+      {isEditing ? (
+        <DialogTrigger render={<Button type="button" variant="outline" />}>
+          <Pencil aria-hidden="true" />
+          Edit
+        </DialogTrigger>
+      ) : (
+        <DialogTrigger render={<Button className="h-10 gap-2 px-4" />}>
+          <Plus aria-hidden="true" />
+          Add Store
+        </DialogTrigger>
+      )}
       <DialogContent className="max-h-[90dvh] overflow-y-auto overscroll-contain motion-reduce:animate-none sm:max-w-lg">
         <DialogHeader className="pr-7">
           <DialogTitle className="text-xl font-semibold tracking-tight">
-            Add Store
+            {isEditing ? "Edit Store" : "Add Store"}
           </DialogTitle>
           <DialogDescription>
-            Enter the store details below. Only the store name is required.
+            {isEditing
+              ? "Update the store details below. The store slug stays unchanged."
+              : "Enter the store details below. Only the store name is required."}
           </DialogDescription>
         </DialogHeader>
-        <StoreForm onCreated={handleCreated} />
+        <StoreForm
+          key={open ? (store?.id ?? "new") : "closed"}
+          store={store}
+          onSuccess={handleSuccess}
+        />
       </DialogContent>
     </Dialog>
   )
