@@ -31,7 +31,7 @@ const ADMIN_NAV_LINKS: DashboardNavItem[] = [
     href: "/dashboard/admin/managers",
     label: "Store Managers",
     icon: BadgeCheck,
-    enabled: false,
+    enabled: true,
   },
   {
     href: "/dashboard/admin/stores",
