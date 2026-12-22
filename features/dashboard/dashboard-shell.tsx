@@ -4,9 +4,12 @@ import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
+  AlertCircle,
   Clock,
+  Lock,
   X,
   Menu,
+  RefreshCw,
   ShieldAlert,
   Store,
   type LucideIcon,
@@ -17,7 +20,7 @@ import { getDashboardHref } from "@/components/shared/Userinfo"
 import { Logo } from "@/components/shared/logo"
 import Userinfo from "@/components/shared/Userinfo"
 import { DashboardSidebarFooter } from "@/features/dashboard/dashboard-sidebar-footer"
-import { buttonVariants } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Sheet,
   SheetContent,
@@ -53,10 +56,14 @@ interface DashboardShellProps {
 function DashboardNavList({
   links,
   pathname,
+  homeHref,
+  storeOperationsLocked = false,
   onNavigate,
 }: {
   links: DashboardNavItem[]
   pathname: string
+  homeHref: string
+  storeOperationsLocked?: boolean
   onNavigate?: () => void
 }) {
   return (
@@ -67,6 +74,29 @@ function DashboardNavList({
       {links.map((item) => {
         const Icon = item.icon
         const isActive = pathname === item.href
+        const isOverview = item.href === homeHref
+
+        if (storeOperationsLocked && !isOverview) {
+          return (
+            <span
+              key={item.href}
+              aria-disabled="true"
+              aria-label={`${item.label} locked while store is inactive`}
+              title="Unavailable while your assigned store is inactive"
+              className="flex cursor-not-allowed items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-[#536753]/80 dark:text-muted-foreground/80"
+            >
+              <span className="flex items-center gap-3">
+                <Icon className="size-4 shrink-0" aria-hidden="true" />
+                <span data-sidebar-label>{item.label}</span>
+              </span>
+              <Lock
+                data-sidebar-label
+                className="size-3.5 shrink-0 opacity-80"
+                aria-hidden="true"
+              />
+            </span>
+          )
+        }
 
         if (!item.enabled) {
           return (
@@ -158,6 +188,19 @@ function StatusGateCard({
   )
 }
 
+interface LiveUserProfile {
+  id: string
+  role: string
+  managerStatus: string | null
+  assignedStoreId: string | null
+  assignedStore: {
+    id: string
+    name: string
+    slug: string
+    isActive: boolean
+  } | null
+}
+
 export function DashboardShell({
   badgeLabel,
   homeHref,
@@ -171,14 +214,73 @@ export function DashboardShell({
   const [mobileOpen, setMobileOpen] = useState(false)
   const { data: session, isPending, isRefetching } = authClient.useSession()
   const user = session?.user
+  const [liveProfile, setLiveProfile] = useState<LiveUserProfile | null>(null)
+  const [loadingProfile, setLoadingProfile] = useState(false)
+  const [profileError, setProfileError] = useState("")
+  const [profileTick, setProfileTick] = useState(0)
 
   useEffect(() => {
     if (!isPending && !isRefetching && !user) {
-      router.replace(`/login?next=${encodeURIComponent(pathname)}`)
+      const nextPath = pathname + window.location.search + window.location.hash
+      router.replace(`/login?next=${encodeURIComponent(nextPath)}`)
     }
   }, [isPending, isRefetching, user, router, pathname])
 
-  if (isPending || !user) {
+  useEffect(() => {
+    if (!user?.id) return
+
+    let ignore = false
+
+    async function loadLiveProfile() {
+      setLoadingProfile(true)
+      setProfileError("")
+      try {
+        const res = await fetch("/api/v1/users/me", {
+          credentials: "include",
+        })
+        if (res.status === 401) {
+          router.replace(
+            `/login?next=${encodeURIComponent(pathname + window.location.search)}`
+          )
+          return
+        }
+        if (!res.ok) {
+          if (!ignore) {
+            setProfileError(
+              "Unable to verify your dashboard permissions. Please try again."
+            )
+          }
+          return
+        }
+        const body = (await res.json()) as { data?: LiveUserProfile }
+        if (!ignore && body.data && body.data.id === user?.id) {
+          setLiveProfile(body.data)
+        } else if (!ignore) {
+          setProfileError("Unable to verify your account profile.")
+        }
+      } catch {
+        if (!ignore) {
+          setProfileError(
+            "Unable to reach the server to verify your permissions."
+          )
+        }
+      } finally {
+        if (!ignore) {
+          setLoadingProfile(false)
+        }
+      }
+    }
+
+    void loadLiveProfile()
+    return () => {
+      ignore = true
+    }
+  }, [user?.id, pathname, profileTick, router])
+
+  const activeProfile =
+    user?.id && liveProfile?.id === user.id ? liveProfile : null
+
+  if (isPending || !user || loadingProfile) {
     return (
       <div className="flex min-h-svh flex-col bg-background text-foreground">
         <div className="h-16 border-b border-border bg-card px-6 py-4">
@@ -191,7 +293,58 @@ export function DashboardShell({
     )
   }
 
-  const userRole = user.role ?? "CUSTOMER"
+  if (profileError) {
+    return (
+      <div className="flex min-h-svh items-center justify-center bg-background p-6 text-foreground">
+        <div
+          role="alert"
+          className="max-w-md rounded-xl border border-destructive/30 bg-card p-8 text-center shadow-sm"
+        >
+          <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+            <AlertCircle className="size-6" aria-hidden="true" />
+          </div>
+          <h1 className="mt-4 font-display text-2xl font-semibold">
+            Verification Failed
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">{profileError}</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Button
+              type="button"
+              onClick={() => setProfileTick((n) => n + 1)}
+              className="h-10 gap-2 px-4"
+            >
+              <RefreshCw className="size-4" aria-hidden="true" />
+              Retry
+            </Button>
+            <Link
+              href="/"
+              className={buttonVariants({
+                variant: "outline",
+                className: "h-10 px-4",
+              })}
+            >
+              Back to Store
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!activeProfile) {
+    return (
+      <div className="flex min-h-svh flex-col bg-background text-foreground">
+        <div className="h-16 border-b border-border bg-card px-6 py-4">
+          <div className="h-8 w-40 animate-pulse rounded-md bg-muted" />
+        </div>
+        <div className="flex-1 p-6">
+          <div className="h-40 w-full animate-pulse rounded-xl bg-muted" />
+        </div>
+      </div>
+    )
+  }
+
+  const userRole = activeProfile.role
   if (userRole !== allowedRole) {
     return (
       <div className="flex min-h-svh items-center justify-center bg-background p-6 text-foreground">
@@ -230,8 +383,14 @@ export function DashboardShell({
   }
 
   let blockedContent: ReactNode = null
+  let isInactiveStore = false
+
   if (allowedRole === "MANAGER") {
-    if (user.managerStatus === "DEACTIVATED") {
+    const managerStatus = activeProfile.managerStatus
+    const assignedStoreId = activeProfile.assignedStoreId
+    const assignedStore = activeProfile.assignedStore
+
+    if (managerStatus === "DEACTIVATED") {
       blockedContent = (
         <StatusGateCard
           icon={ShieldAlert}
@@ -240,7 +399,7 @@ export function DashboardShell({
           description="Your Store Manager account has been deactivated by an administrator. Store operations are disabled."
         />
       )
-    } else if (user.managerStatus !== "ACTIVE") {
+    } else if (managerStatus !== "ACTIVE") {
       blockedContent = (
         <StatusGateCard
           icon={Clock}
@@ -248,7 +407,7 @@ export function DashboardShell({
           description="Your Store Manager account is awaiting administrator approval. Once approved and assigned to a store, your tools will unlock."
         />
       )
-    } else if (!user.assignedStoreId) {
+    } else if (!assignedStoreId || !assignedStore) {
       blockedContent = (
         <StatusGateCard
           icon={Store}
@@ -256,15 +415,51 @@ export function DashboardShell({
           description="Your Store Manager account is active, but no grocery store has been assigned to you yet."
         />
       )
+    } else if (!assignedStore.isActive) {
+      isInactiveStore = true
+      blockedContent = (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-5 py-4 shadow-xs">
+            <div className="flex items-center gap-3">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#E8F4E7] text-[#0C5935] dark:bg-muted dark:text-accent">
+                <Store className="size-5" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">
+                  Assigned Store
+                </p>
+                <p className="font-semibold text-foreground">
+                  {assignedStore.name}
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+              <span
+                className="size-1.5 rounded-full bg-amber-600 dark:bg-amber-400"
+                aria-hidden="true"
+              />
+              Inactive
+            </span>
+          </div>
+
+          <StatusGateCard
+            icon={Store}
+            title="Store Inactive"
+            description={`Your assigned store (${assignedStore.name}) is currently inactive. Store operations are paused until an administrator reactivates it.`}
+          />
+        </div>
+      )
     }
   }
+
+  const showSidebar = !blockedContent || isInactiveStore
 
   return (
     <div className="flex min-h-svh flex-col bg-[#F8FAF5] text-foreground dark:bg-[#09150E]">
       <header className="sticky top-0 z-40 border-b border-[#CBE5D4] bg-[#E0F3E6]/95 backdrop-blur-sm dark:border-[#1E3B29] dark:bg-[#0D1E14]/95">
         <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-2.5">
-            {!blockedContent && (
+            {showSidebar && (
               <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
                 <SheetTrigger
                   aria-label="Open dashboard navigation"
@@ -284,6 +479,8 @@ export function DashboardShell({
                     <DashboardNavList
                       links={navLinks}
                       pathname={pathname}
+                      homeHref={homeHref}
+                      storeOperationsLocked={isInactiveStore}
                       onNavigate={() => setMobileOpen(false)}
                     />
                   </div>
@@ -314,12 +511,12 @@ export function DashboardShell({
       </header>
 
       <div className="flex flex-1">
-        {!blockedContent && (
+        {showSidebar && (
           <aside
             id="dashboard-sidebar"
             aria-label={badgeLabel + " sidebar"}
             data-collapsed={!sidebarOpen}
-            className="sticky top-16 hidden h-[calc(100svh-4rem)] w-64 shrink-0 flex-col overflow-x-hidden overflow-y-auto border-r border-[#D1E5D2] bg-[#E8F4E7] p-4 whitespace-nowrap transition-[width] duration-300 ease-in-out data-[collapsed=true]:w-18.5 motion-reduce:transition-none lg:flex dark:border-[#1E3B29] dark:bg-[#112419] **:data-sidebar-label:transition-opacity **:data-sidebar-label:delay-150 **:data-sidebar-label:duration-150 data-[collapsed=true]:**:data-sidebar-label:opacity-0 data-[collapsed=true]:**:data-sidebar-label:delay-0 motion-reduce:**:data-sidebar-label:transition-none"
+            className="sticky top-16 hidden h-[calc(100svh-4rem)] w-64 shrink-0 flex-col overflow-x-hidden overflow-y-auto border-r border-[#D1E5D2] bg-[#E8F4E7] p-4 whitespace-nowrap transition-[width] duration-300 ease-in-out **:data-sidebar-label:transition-opacity **:data-sidebar-label:delay-150 **:data-sidebar-label:duration-150 data-[collapsed=true]:w-18.5 data-[collapsed=true]:**:data-sidebar-label:opacity-0 data-[collapsed=true]:**:data-sidebar-label:delay-0 motion-reduce:transition-none motion-reduce:**:data-sidebar-label:transition-none lg:flex dark:border-[#1E3B29] dark:bg-[#112419]"
           >
             <div className="mb-3 flex items-center border-b border-[#D1E5D2] pb-3 dark:border-[#1E3B29]">
               <span
@@ -344,7 +541,12 @@ export function DashboardShell({
               </button>
             </div>
             <div className="mb-4 min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
-              <DashboardNavList links={navLinks} pathname={pathname} />
+              <DashboardNavList
+                links={navLinks}
+                pathname={pathname}
+                homeHref={homeHref}
+                storeOperationsLocked={isInactiveStore}
+              />
             </div>
             <DashboardSidebarFooter />
           </aside>
