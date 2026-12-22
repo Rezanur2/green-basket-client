@@ -43,7 +43,7 @@ const ADMIN_NAV_LINKS: DashboardNavItem[] = [
     href: "/dashboard/admin/categories",
     label: "Categories",
     icon: FolderTree,
-    enabled: false,
+    enabled: true,
   },
   {
     href: "/dashboard/admin/transactions",

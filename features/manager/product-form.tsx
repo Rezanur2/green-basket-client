@@ -1,8 +1,15 @@
 "use client"
 
 import Link from "next/link"
-import { useContext, useState } from "react"
-import { ArrowLeft, LockKeyhole, Plus, Save, Store } from "lucide-react"
+import { useContext, useEffect, useState } from "react"
+import {
+  ArrowLeft,
+  LockKeyhole,
+  Plus,
+  RefreshCw,
+  Save,
+  Store,
+} from "lucide-react"
 import { motion, useReducedMotion } from "motion/react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -30,9 +37,13 @@ const emptyProduct = {
 
 type ProductFields = typeof emptyProduct
 
+interface CategoryOption {
+  id: string
+  name: string
+}
+
 interface ProductFormProps {
   initialProduct?: ProductFields & { imageUrl: string }
-  categories?: { id: string; name: string }[]
   onSave?: (values: ProductFields, imageUrl: string) => void
 }
 
@@ -69,13 +80,14 @@ function validate(values: ProductFields) {
   return errors
 }
 
-export function ProductForm({
-  initialProduct,
-  categories = [],
-  onSave,
-}: ProductFormProps) {
+export function ProductForm({ initialProduct, onSave }: ProductFormProps) {
   const store = useContext(AssignedStoreContext)
   const reduceMotion = useReducedMotion()
+  const [categories, setCategories] = useState<CategoryOption[]>([])
+  const [loadingCategories, setLoadingCategories] = useState(true)
+  const [categoriesError, setCategoriesError] = useState("")
+  const [categoryTick, setCategoryTick] = useState(0)
+
   const [values, setValues] = useState<ProductFields>(
     initialProduct ?? emptyProduct
   )
@@ -86,13 +98,67 @@ export function ProductForm({
   const [touched, setTouched] = useState<
     Partial<Record<keyof ProductFields, boolean>>
   >({})
+
+  useEffect(() => {
+    let ignore = false
+
+    async function loadCategories() {
+      setLoadingCategories(true)
+      setCategoriesError("")
+
+      try {
+        const res = await fetch("/api/v1/categories", {
+          credentials: "include",
+        })
+
+        if (!res.ok) {
+          if (!ignore) {
+            setCategoriesError("Could not load categories.")
+          }
+          return
+        }
+
+        const body = (await res.json()) as {
+          data?: CategoryOption[]
+        }
+
+        if (!ignore) {
+          setCategories(Array.isArray(body.data) ? body.data : [])
+        }
+      } catch {
+        if (!ignore) {
+          setCategoriesError("Unable to reach server for categories.")
+        }
+      } finally {
+        if (!ignore) {
+          setLoadingCategories(false)
+        }
+      }
+    }
+
+    void loadCategories()
+    return () => {
+      ignore = true
+    }
+  }, [categoryTick])
+
+  const selectedCategory = categories.find(
+    (category) => category.id === values.categoryId
+  )
   const errors = validate(values)
   const canSave =
     !!onSave &&
     !uploadingImage &&
     !!imageUrl &&
-    categories.length > 0 &&
+    !!selectedCategory &&
     !Object.keys(errors).length
+
+  function getCategoryPlaceholder() {
+    if (loadingCategories) return "Loading categories..."
+    if (categoriesError) return "Categories failed to load"
+    if (!categories.length) return "No active categories available"
+    return "Choose category"
+  }
 
   if (!store?.isActive) return null
 
@@ -197,25 +263,15 @@ export function ProductForm({
               <Select
                 required
                 modal={false}
-                disabled={!categories.length}
+                disabled={loadingCategories || !categories.length}
                 value={values.categoryId || null}
                 onValueChange={(value) =>
                   setValues({ ...values, categoryId: value ?? "" })
                 }
               >
                 <SelectTrigger id="category" className="h-10! w-full">
-                  <SelectValue
-                    placeholder={
-                      categories.length
-                        ? "Choose category"
-                        : "Categories unavailable"
-                    }
-                  >
-                    {
-                      categories.find(
-                        (category) => category.id === values.categoryId
-                      )?.name
-                    }
+                  <SelectValue placeholder={getCategoryPlaceholder()}>
+                    {selectedCategory?.name}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent alignItemWithTrigger={false}>
@@ -226,6 +282,31 @@ export function ProductForm({
                   ))}
                 </SelectContent>
               </Select>
+              {categoriesError && (
+                <div
+                  role="alert"
+                  className="flex items-center justify-between gap-2 text-xs text-destructive"
+                >
+                  <span>{categoriesError}</span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCategoryTick((n) => n + 1)}
+                    className="h-7 gap-1 px-2 text-xs"
+                  >
+                    <RefreshCw className="size-3" aria-hidden="true" />
+                    Retry
+                  </Button>
+                </div>
+              )}
+              {!loadingCategories &&
+                !categoriesError &&
+                categories.length === 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    Ask an administrator to add or activate a category.
+                  </p>
+                )}
             </div>
             {field("unit", "Unit", "e.g. 1 kg, 500 ml or 1 pack")}
           </div>
