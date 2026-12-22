@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
+import { createContext, useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
@@ -188,7 +188,7 @@ function StatusGateCard({
   )
 }
 
-interface LiveUserProfile {
+export interface LiveUserProfile {
   id: string
   role: string
   managerStatus: string | null
@@ -200,6 +200,8 @@ interface LiveUserProfile {
     isActive: boolean
   } | null
 }
+
+export const AssignedStoreContext = createContext<LiveUserProfile["assignedStore"]>(null)
 
 export function DashboardShell({
   badgeLabel,
@@ -553,7 +555,11 @@ export function DashboardShell({
         )}
 
         <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
-          {blockedContent ?? children}
+          {blockedContent ?? (
+            <AssignedStoreContext.Provider value={activeProfile.assignedStore}>
+              {children}
+            </AssignedStoreContext.Provider>
+          )}
         </main>
       </div>
     </div>
