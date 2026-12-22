@@ -37,7 +37,7 @@ const ADMIN_NAV_LINKS: DashboardNavItem[] = [
     href: "/dashboard/admin/stores",
     label: "Stores",
     icon: Store,
-    enabled: false,
+    enabled: true,
   },
   {
     href: "/dashboard/admin/categories",
