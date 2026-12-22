@@ -2,8 +2,7 @@
 
 import Image from "next/image"
 import { useEffect, useRef, useState } from "react"
-import { ImagePlus, Loader2, RefreshCw, Trash2 } from "lucide-react"
-import { toast } from "sonner"
+import { CircleCheck, ImagePlus, Loader2, RefreshCw, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { uploadImageToImgBB } from "@/lib/actions/upload-image"
 import { ALLOWED_IMAGE_TYPES, validateImage } from "@/lib/image-validation"
@@ -23,6 +22,7 @@ export function ProductImageUpload({
   const uploadIdRef = useRef(0)
   const [preview, setPreview] = useState(initialUrl)
   const [uploading, setUploading] = useState(false)
+  const [uploaded, setUploaded] = useState(false)
   const [error, setError] = useState("")
 
   useEffect(() => {
@@ -38,12 +38,12 @@ export function ProductImageUpload({
     const currentUploadId = uploadIdRef.current
 
     onChange(null)
+    setUploaded(false)
 
     const validationError = validateImage(file)
     if (validationError) {
       setPreview(undefined)
       setError(validationError)
-      toast.error(validationError)
       return
     }
 
@@ -56,17 +56,15 @@ export function ProductImageUpload({
       const imageUrl = await uploadImageToImgBB(file)
       if (currentUploadId !== uploadIdRef.current) return
       onChange(imageUrl)
-      toast.success("Image uploaded", {
-        description: "Product image is ready.",
-      })
+      setUploaded(true)
     } catch (err) {
       if (currentUploadId !== uploadIdRef.current) return
       const message =
         err instanceof Error ? err.message : "Image upload failed."
       onChange(null)
       setPreview(undefined)
+      setUploaded(false)
       setError(message)
-      toast.error("Image upload failed", { description: message })
     } finally {
       if (currentUploadId === uploadIdRef.current) {
         setUploading(false)
@@ -80,6 +78,7 @@ export function ProductImageUpload({
     setUploading(false)
     onUploadingChange?.(false)
     setPreview(undefined)
+    setUploaded(false)
     onChange(null)
     setError(message)
   }
@@ -159,6 +158,18 @@ export function ProductImageUpload({
           </span>
           {uploading ? "Uploading image..." : "Choose image"}
         </button>
+      )}
+      {uploaded && !error && !uploading && (
+        <p
+          role="status"
+          className="mt-2 flex items-center gap-1.5 text-sm font-medium text-[#0C5935] dark:text-accent"
+        >
+          <CircleCheck
+            className="size-4 shrink-0 text-[#16834A] dark:text-accent"
+            aria-hidden="true"
+          />
+          <span>Image uploaded successfully</span>
+        </p>
       )}
       {error && (
         <p role="alert" className="mt-2 text-sm text-destructive">
