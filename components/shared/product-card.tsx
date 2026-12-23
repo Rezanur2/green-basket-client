@@ -1,9 +1,10 @@
 "use client"
 
 import Image from "next/image"
+import Link from "next/link"
 import { Plus } from "lucide-react"
 import { motion, useReducedMotion } from "motion/react"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 
 export interface ShopProduct {
   _id: string
@@ -92,14 +93,16 @@ export function ProductCard({ product }: { product: ShopProduct }) {
         </div>
 
         <div className="mt-2 grid grid-cols-2 gap-1.5">
-          <Button
-            type="button"
-            variant="outline"
-            disabled
-            className="h-9 bg-card text-xs disabled:opacity-100 motion-safe:enabled:transition-transform motion-safe:enabled:active:scale-[0.98]"
+          <Link
+            href={`/products/${product._id}`}
+            className={buttonVariants({
+              variant: "outline",
+              className:
+                "h-9 bg-card text-xs motion-safe:transition-transform motion-safe:active:scale-[0.98]",
+            })}
           >
             View Details
-          </Button>
+          </Link>
           <Button
             type="button"
             disabled
