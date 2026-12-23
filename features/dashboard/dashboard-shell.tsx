@@ -57,13 +57,13 @@ function DashboardNavList({
   links,
   pathname,
   homeHref,
-  storeOperationsLocked = false,
+  storeLockReason,
   onNavigate,
 }: {
   links: DashboardNavItem[]
   pathname: string
   homeHref: string
-  storeOperationsLocked?: boolean
+  storeLockReason?: string
   onNavigate?: () => void
 }) {
   return (
@@ -76,13 +76,13 @@ function DashboardNavList({
         const isActive = pathname === item.href
         const isOverview = item.href === homeHref
 
-        if (storeOperationsLocked && !isOverview) {
+        if (storeLockReason && !isOverview) {
           return (
             <span
               key={item.href}
               aria-disabled="true"
-              aria-label={`${item.label} locked while store is inactive`}
-              title="Unavailable while your assigned store is inactive"
+              aria-label={`${item.label}. ${storeLockReason}`}
+              title={storeLockReason}
               className="flex cursor-not-allowed items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-[#536753]/80 dark:text-muted-foreground/80"
             >
               <span className="flex items-center gap-3">
@@ -154,11 +154,13 @@ function StatusGateCard({
   title,
   description,
   tone = "neutral",
+  onCheckAssignment,
 }: {
   icon: LucideIcon
   title: string
   description: string
   tone?: "neutral" | "danger"
+  onCheckAssignment?: () => void
 }) {
   return (
     <div className="mx-auto my-8 max-w-md rounded-xl border border-border bg-card p-8 text-center shadow-sm">
@@ -174,15 +176,22 @@ function StatusGateCard({
       <h1 className="mt-4 font-display text-2xl font-semibold">{title}</h1>
       <p className="mt-2 text-sm text-muted-foreground">{description}</p>
       <div className="mt-6 flex justify-center">
-        <Link
-          href="/"
-          className={buttonVariants({
-            variant: "outline",
-            className: "h-10 px-4",
-          })}
-        >
-          Back to Store
-        </Link>
+        {onCheckAssignment ? (
+          <Button type="button" className="h-10 gap-2 px-4" onClick={onCheckAssignment}>
+            <RefreshCw aria-hidden="true" />
+            Check Assignment
+          </Button>
+        ) : (
+          <Link
+            href="/"
+            className={buttonVariants({
+              variant: "outline",
+              className: "h-10 px-4",
+            })}
+          >
+            Back to Store
+          </Link>
+        )}
       </div>
     </div>
   )
@@ -385,7 +394,7 @@ export function DashboardShell({
   }
 
   let blockedContent: ReactNode = null
-  let isInactiveStore = false
+  let storeLockReason: string | undefined
 
   if (allowedRole === "MANAGER") {
     const managerStatus = activeProfile.managerStatus
@@ -410,15 +419,19 @@ export function DashboardShell({
         />
       )
     } else if (!assignedStoreId || !assignedStore) {
-      blockedContent = (
-        <StatusGateCard
-          icon={Store}
-          title="Awaiting Store Assignment"
-          description="Your Store Manager account is active, but no grocery store has been assigned to you yet."
-        />
-      )
+      storeLockReason = "Unavailable until a store is assigned"
+      if (pathname !== `${homeHref}/profile`) {
+        blockedContent = (
+          <StatusGateCard
+            icon={Store}
+            title="Awaiting Store Assignment"
+            description="Your Store Manager account is active, but no grocery store has been assigned to you yet."
+            onCheckAssignment={() => setProfileTick((n) => n + 1)}
+          />
+        )
+      }
     } else if (!assignedStore.isActive) {
-      isInactiveStore = true
+      storeLockReason = "Unavailable while your assigned store is inactive"
       blockedContent = (
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-5 py-4 shadow-xs">
@@ -454,7 +467,7 @@ export function DashboardShell({
     }
   }
 
-  const showSidebar = !blockedContent || isInactiveStore
+  const showSidebar = !blockedContent || !!storeLockReason
 
   return (
     <div className="flex min-h-svh flex-col bg-[#F8FAF5] text-foreground dark:bg-[#09150E]">
@@ -482,7 +495,7 @@ export function DashboardShell({
                       links={navLinks}
                       pathname={pathname}
                       homeHref={homeHref}
-                      storeOperationsLocked={isInactiveStore}
+                      storeLockReason={storeLockReason}
                       onNavigate={() => setMobileOpen(false)}
                     />
                   </div>
@@ -547,7 +560,7 @@ export function DashboardShell({
                 links={navLinks}
                 pathname={pathname}
                 homeHref={homeHref}
-                storeOperationsLocked={isInactiveStore}
+                storeLockReason={storeLockReason}
               />
             </div>
             <DashboardSidebarFooter />
