@@ -16,11 +16,30 @@ interface Option {
   name: string
 }
 
+export interface PriceRangeOption extends Option {
+  minPriceMinor?: number
+  maxPriceMinor?: number
+}
+
+export const PRICE_RANGES: PriceRangeOption[] = [
+  { id: "", name: "All prices" },
+  { id: "under-100", name: "Under ৳100", maxPriceMinor: 9999 },
+  { id: "100-499", name: "৳100 – ৳499.99", minPriceMinor: 10000, maxPriceMinor: 49999 },
+  { id: "500-1000", name: "৳500 – ৳1,000", minPriceMinor: 50000, maxPriceMinor: 100000 },
+  { id: "over-1000", name: "Over ৳1,000", minPriceMinor: 100001 },
+]
+
 interface ProductFiltersProps {
   categoryId: string
+  priceRange: string
   storeId: string
+  inStockOnly: boolean
+  onSaleOnly: boolean
   onCategoryChange: (id: string) => void
+  onPriceRangeChange: (id: string) => void
   onStoreChange: (id: string) => void
+  onInStockChange: (checked: boolean) => void
+  onSaleChange: (checked: boolean) => void
   onReset: () => void
 }
 
@@ -38,12 +57,13 @@ function FilterGroup({
   options: Option[]
   value: string
   onChange: (id: string) => void
-  expanded: boolean
-  onToggle: () => void
+  expanded?: boolean
+  onToggle?: () => void
 }) {
   const group = useId()
   // The first option is always "All" and doesn't count toward the limit.
-  const visibleOptions = expanded
+  const showAll = expanded ?? !onToggle
+  const visibleOptions = showAll
     ? options
     : options.filter((option, index) => index <= OPTION_LIMIT || option.id === value)
   const Chevron = expanded ? ChevronUp : ChevronDown
@@ -53,7 +73,7 @@ function FilterGroup({
       <legend className="mb-1 w-full">
         <span className="flex items-center justify-between gap-1">
           <span className="text-sm font-semibold">{title}</span>
-          {(expanded || visibleOptions.length < options.length) && (
+          {onToggle && (expanded || visibleOptions.length < options.length) && (
             <button
               type="button"
               aria-expanded={expanded}
@@ -99,11 +119,24 @@ async function loadOptions(
 
 export function ProductFilters({
   categoryId,
+  priceRange,
   storeId,
+  inStockOnly,
+  onSaleOnly,
   onCategoryChange,
+  onPriceRangeChange,
   onStoreChange,
+  onInStockChange,
+  onSaleChange,
   onReset,
 }: ProductFiltersProps) {
+  const activeFilterCount = [
+    categoryId,
+    priceRange,
+    storeId,
+    inStockOnly,
+    onSaleOnly,
+  ].filter(Boolean).length
   const [categories, setCategories] = useState<Option[]>([])
   const [stores, setStores] = useState<Option[]>([])
   const [categoriesExpanded, setCategoriesExpanded] = useState(false)
@@ -181,6 +214,14 @@ export function ProductFilters({
       />
       <div className="border-t pt-4">
         <FilterGroup
+          title="Price Range"
+          options={PRICE_RANGES}
+          value={priceRange}
+          onChange={onPriceRangeChange}
+        />
+      </div>
+      <div className="border-t pt-4">
+        <FilterGroup
           title="Local Store"
           options={[{ id: "", name: "All stores" }, ...stores]}
           value={storeId}
@@ -188,6 +229,29 @@ export function ProductFilters({
           expanded={storesExpanded}
           onToggle={() => setStoresExpanded(!storesExpanded)}
         />
+      </div>
+      <div className="border-t pt-4">
+        <fieldset className="min-w-0">
+          <legend className="mb-1 text-sm font-semibold">Availability</legend>
+          <label className="flex cursor-pointer items-center gap-2 py-1 text-[13px] hover:text-primary max-lg:min-h-11">
+            <input
+              type="checkbox"
+              checked={inStockOnly}
+              onChange={(event) => onInStockChange(event.target.checked)}
+              className="size-3.5 shrink-0 accent-primary"
+            />
+            In stock only
+          </label>
+          <label className="flex cursor-pointer items-center gap-2 py-1 text-[13px] hover:text-primary max-lg:min-h-11">
+            <input
+              type="checkbox"
+              checked={onSaleOnly}
+              onChange={(event) => onSaleChange(event.target.checked)}
+              className="size-3.5 shrink-0 accent-primary"
+            />
+            On special offer
+          </label>
+        </fieldset>
       </div>
     </div>
   )
@@ -209,8 +273,7 @@ export function ProductFilters({
           render={<Button variant="outline" className="h-10 lg:hidden" />}
         >
           <SlidersHorizontal /> Filters
-          {(categoryId || storeId) &&
-            ` (${[categoryId, storeId].filter(Boolean).length})`}
+          {activeFilterCount > 0 && ` (${activeFilterCount})`}
         </SheetTrigger>
         <SheetContent className="text-sm">
           <div className="flex items-center justify-between border-b pr-9 pb-3">

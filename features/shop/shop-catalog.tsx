@@ -1,17 +1,36 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { AlertCircle, PackageOpen, RefreshCw, Search } from "lucide-react"
-import { ProductCard, type ShopProduct } from "@/components/shared/product-card"
+import { AlertCircle, PackageOpen, RefreshCw, Search, Tag } from "lucide-react"
+import {
+  ProductCard,
+  ProductCardSkeleton,
+  type ShopProduct,
+} from "@/components/shared/product-card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { ProductFilters } from "./product-filters"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { PRICE_RANGES, ProductFilters } from "./product-filters"
+
+const SORT_OPTIONS = [
+  { value: "featured", label: "Featured" },
+  { value: "newest", label: "Newest" },
+  { value: "price_asc", label: "Price: Low to High" },
+  { value: "price_desc", label: "Price: High to Low" },
+]
 
 interface ProductsResponse {
   success?: boolean
   data?: ShopProduct[]
   meta?: {
     total?: number
+    offerCount?: number
   }
 }
 
@@ -20,20 +39,29 @@ const gridClass = "mt-5 grid auto-rows-fr gap-5 sm:grid-cols-2 xl:grid-cols-3"
 export function ShopCatalog() {
   const [products, setProducts] = useState<ShopProduct[]>([])
   const [total, setTotal] = useState<number | null>(null)
+  const [offerCount, setOfferCount] = useState(0)
   const hasLoaded = total !== null
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [searchInput, setSearchInput] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [categoryId, setCategoryId] = useState("")
+  const [priceRange, setPriceRange] = useState("")
   const [storeId, setStoreId] = useState("")
+  const [inStockOnly, setInStockOnly] = useState(false)
+  const [onSaleOnly, setOnSaleOnly] = useState(false)
+  const [sort, setSort] = useState("featured")
   const [reloadTick, setReloadTick] = useState(0)
 
   function resetFilters() {
     setSearchInput("")
     setDebouncedSearch("")
     setCategoryId("")
+    setPriceRange("")
     setStoreId("")
+    setInStockOnly(false)
+    setOnSaleOnly(false)
+    setSort("featured")
   }
 
   useEffect(() => {
@@ -60,6 +88,16 @@ export function ShopCatalog() {
       }
       if (categoryId) params.set("categoryId", categoryId)
       if (storeId) params.set("storeId", storeId)
+      const selectedPrice = PRICE_RANGES.find((range) => range.id === priceRange)
+      if (selectedPrice?.minPriceMinor !== undefined) {
+        params.set("minPriceMinor", String(selectedPrice.minPriceMinor))
+      }
+      if (selectedPrice?.maxPriceMinor !== undefined) {
+        params.set("maxPriceMinor", String(selectedPrice.maxPriceMinor))
+      }
+      if (inStockOnly) params.set("inStock", "true")
+      if (onSaleOnly) params.set("offers", "true")
+      params.set("sort", sort)
       const queryString = params.toString()
       const url = queryString
         ? `/api/v1/products?${queryString}`
@@ -78,10 +116,13 @@ export function ShopCatalog() {
         const body = (await res.json()) as ProductsResponse
         const nextProducts = Array.isArray(body.data) ? body.data : []
         const count = typeof body.meta?.total === "number" ? body.meta.total : 0
+        const offers =
+          typeof body.meta?.offerCount === "number" ? body.meta.offerCount : 0
 
         if (!ignore) {
           setProducts(nextProducts)
           setTotal(count)
+          setOfferCount(offers)
         }
       } catch {
         if (!ignore) {
@@ -98,7 +139,16 @@ export function ShopCatalog() {
     return () => {
       ignore = true
     }
-  }, [debouncedSearch, categoryId, storeId, reloadTick])
+  }, [
+    debouncedSearch,
+    categoryId,
+    priceRange,
+    storeId,
+    inStockOnly,
+    onSaleOnly,
+    sort,
+    reloadTick,
+  ])
 
   const countLabel =
     total === 1 ? "1 product found" : `${total ?? 0} products found`
@@ -135,9 +185,15 @@ export function ShopCatalog() {
       <div className="mt-6 grid items-start gap-5 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-6">
         <ProductFilters
           categoryId={categoryId}
+          priceRange={priceRange}
           storeId={storeId}
+          inStockOnly={inStockOnly}
+          onSaleOnly={onSaleOnly}
           onCategoryChange={setCategoryId}
+          onPriceRangeChange={setPriceRange}
           onStoreChange={setStoreId}
+          onInStockChange={setInStockOnly}
+          onSaleChange={setOnSaleOnly}
           onReset={resetFilters}
         />
         <section aria-label="Products" className="min-w-0">
@@ -164,21 +220,64 @@ export function ShopCatalog() {
           )}
 
           {!error && (
-            <div className="flex items-center justify-between gap-2 rounded-xl border bg-card px-4 py-3 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-4 py-3 shadow-xs">
               <p className="text-[13px] font-medium text-muted-foreground">
                 {loading ? "Loading products..." : countLabel}
               </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  aria-pressed={onSaleOnly}
+                  onClick={() => setOnSaleOnly((prev) => !prev)}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ${
+                    onSaleOnly
+                      ? "border-primary bg-primary/15 text-secondary dark:text-primary"
+                      : "border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                  }`}
+                >
+                  <Tag className="size-3.5" aria-hidden="true" />
+                  On Sale {loading ? "(...)" : `(${offerCount})`}
+                </button>
+
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs text-muted-foreground">Sort by</span>
+                  <Select
+                    value={sort}
+                    onValueChange={(value) => {
+                      if (value) setSort(value)
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label="Sort products"
+                      className="h-8 w-40 text-xs"
+                    >
+                      <SelectValue>
+                        {SORT_OPTIONS.find((option) => option.value === sort)
+                          ?.label ?? "Featured"}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent align="end" alignItemWithTrigger={false}>
+                      {SORT_OPTIONS.map((option) => (
+                        <SelectItem
+                          key={option.value}
+                          value={option.value}
+                          className="text-xs"
+                        >
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
             </div>
           )}
 
           {loading && !hasLoaded ? (
             <div role="status" className={gridClass}>
               <span className="sr-only">Loading products</span>
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((item) => (
-                <div
-                  key={item}
-                  className="h-72 animate-pulse rounded-xl border bg-muted/50"
-                />
+              {Array.from({ length: 6 }, (_, index) => (
+                <ProductCardSkeleton key={index} />
               ))}
             </div>
           ) : error && !hasLoaded ? (
@@ -218,8 +317,8 @@ export function ShopCatalog() {
                 No products found
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                {categoryId || storeId
-                  ? "Try a different category or store, or reset all filters."
+                {categoryId || storeId || priceRange || inStockOnly || onSaleOnly
+                  ? "Try adjusting your filters or reset all filters."
                   : debouncedSearch
                     ? `No products matched "${debouncedSearch}". Try another keyword.`
                     : "Check back soon for fresh groceries."}

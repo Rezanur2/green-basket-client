@@ -44,15 +44,15 @@ export function ProductCard({ product }: { product: ShopProduct }) {
     <motion.article
       whileHover={reduceMotion ? undefined : { y: -3 }}
       transition={{ duration: 0.18, ease: "easeOut" }}
-      className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-shadow hover:shadow-md"
+      className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-shadow hover:shadow-md"
     >
-      <div className="relative aspect-4/3 bg-white">
+      <div className="relative h-48 overflow-hidden bg-white sm:h-52 lg:h-48">
         <Image
           unoptimized
           fill
           src={product.imageUrl}
           alt={product.name}
-          className="object-contain"
+          className="object-contain p-3 transition-transform duration-300 motion-safe:group-hover:scale-105"
         />
         {discounted && (
           <span className="absolute top-2 left-2 rounded bg-[#C6EF65] px-2 py-1 text-[11px] font-semibold text-[#16351F]">
@@ -61,7 +61,7 @@ export function ProductCard({ product }: { product: ShopProduct }) {
         )}
       </div>
 
-      <div className="flex flex-1 flex-col p-4">
+      <div className="flex flex-1 flex-col p-3.5">
         <p className="truncate text-[11px] font-medium tracking-wide text-secondary uppercase dark:text-primary">
           {product.categoryName}
         </p>
@@ -96,7 +96,7 @@ export function ProductCard({ product }: { product: ShopProduct }) {
             type="button"
             variant="outline"
             disabled
-            className="h-9 bg-card text-xs disabled:opacity-100"
+            className="h-9 bg-card text-xs disabled:opacity-100 motion-safe:enabled:transition-transform motion-safe:enabled:active:scale-[0.98]"
           >
             View Details
           </Button>
@@ -105,7 +105,7 @@ export function ProductCard({ product }: { product: ShopProduct }) {
             disabled
             className={
               stock > 0
-                ? "h-9 text-xs disabled:opacity-100"
+                ? "h-9 text-xs disabled:opacity-100 motion-safe:enabled:transition-transform motion-safe:enabled:active:scale-[0.98]"
                 : "h-9 bg-muted text-xs text-muted-foreground"
             }
           >
@@ -120,5 +120,29 @@ export function ProductCard({ product }: { product: ShopProduct }) {
         </div>
       </div>
     </motion.article>
+  )
+}
+
+export function ProductCardSkeleton() {
+  return (
+    <div className="overflow-hidden rounded-xl border border-border bg-card motion-safe:animate-pulse">
+      <div className="h-48 w-full bg-muted sm:h-52 lg:h-48" />
+
+      <div className="space-y-3 p-3.5">
+        <div className="h-3 w-24 rounded bg-muted" />
+        <div className="h-5 w-4/5 rounded bg-muted" />
+        <div className="h-3 w-1/2 rounded bg-muted" />
+
+        <div className="flex justify-between border-t pt-3">
+          <div className="h-5 w-20 rounded bg-muted" />
+          <div className="h-4 w-16 rounded bg-muted" />
+        </div>
+
+        <div className="grid grid-cols-2 gap-1.5">
+          <div className="h-9 rounded-md bg-muted" />
+          <div className="h-9 rounded-md bg-muted" />
+        </div>
+      </div>
+    </div>
   )
 }
