@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { Menu, ShoppingCart } from "lucide-react"
 
 import { authClient } from "@/lib/auth-client"
@@ -17,14 +18,15 @@ import Userinfo, { getDashboardHref } from "./Userinfo"
 
 interface NavbarProps {
   cartCount?: number
-  activePath?: string
 }
 
-export function Navbar({
-  cartCount = 0,
-  activePath = "/",
-}: NavbarProps) {
+export function Navbar({ cartCount = 0 }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const currentPath = usePathname()
+
+  function isActiveLink(href: string) {
+    return currentPath === href || currentPath.startsWith(`${href}/`)
+  }
   const { data: session } = authClient.useSession()
   const sessionUser = session?.user
 
@@ -47,7 +49,7 @@ export function Navbar({
 
         <nav aria-label="Primary navigation" className="hidden items-center gap-8 md:flex">
           {navLinks.map((item) => {
-            const isActive = activePath === item.href
+            const isActive = isActiveLink(item.href)
             return (
               <Link
                 key={item.href}
@@ -108,7 +110,7 @@ export function Navbar({
                 className="mt-5 flex flex-1 flex-col gap-1.5"
               >
                 {navLinks.map((item) => {
-                  const isActive = activePath === item.href
+                  const isActive = isActiveLink(item.href)
                   return (
                     <Link
                       key={item.href}
