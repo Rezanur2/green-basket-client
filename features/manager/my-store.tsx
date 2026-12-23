@@ -4,6 +4,7 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useContext, useEffect, useState } from "react"
 import { motion, useReducedMotion } from "motion/react"
+import { toast } from "sonner"
 import {
   AlertCircle,
   Boxes,
@@ -21,8 +22,25 @@ import {
   Trash2,
   TriangleAlert,
 } from "lucide-react"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button, buttonVariants } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -32,6 +50,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { AssignedStoreContext } from "@/features/dashboard/dashboard-shell"
+import { ProductForm, type ProductFields } from "./product-form"
 
 type StockAvailability = "OUT_OF_STOCK" | "LOW_STOCK" | "AVAILABLE"
 
@@ -45,6 +64,7 @@ interface ManagerProduct {
   description: string
   unit: string
   imageUrl: string
+  additionalImages?: string[]
   priceMinor: number
   discountPriceMinor: number | null
   effectivePriceMinor: number
@@ -108,7 +128,21 @@ const currency = new Intl.NumberFormat("en-BD", {
 
 const PAGE_SIZE = 12
 
-function ProductRow({ product }: { product: ManagerProduct }) {
+function formatMinorBdtInput(minor: number) {
+  return Number((minor / 100).toFixed(2)).toString()
+}
+
+function ProductRow({
+  product,
+  actionsDisabled,
+  onEdit,
+  onDelete,
+}: {
+  product: ManagerProduct
+  actionsDisabled: boolean
+  onEdit: (product: ManagerProduct) => void
+  onDelete: (product: ManagerProduct) => void
+}) {
   const statusLabel = availabilityLabels[product.availability]
 
   return (
@@ -160,10 +194,22 @@ function ProductRow({ product }: { product: ManagerProduct }) {
       </td>
       <td className="col-span-2 xl:pr-5!">
         <div className="grid grid-cols-2 gap-2 xl:flex xl:justify-end">
-          <Button disabled variant="outline" className="max-xl:h-10">
+          <Button
+            type="button"
+            variant="outline"
+            className="max-xl:h-10"
+            disabled={actionsDisabled}
+            onClick={() => onEdit(product)}
+          >
             <Pencil /> Edit
           </Button>
-          <Button disabled variant="destructive" className="max-xl:h-10">
+          <Button
+            type="button"
+            variant="destructive"
+            className="max-xl:h-10"
+            disabled={actionsDisabled}
+            onClick={() => onDelete(product)}
+          >
             <Trash2 /> Delete
           </Button>
         </div>
@@ -205,6 +251,12 @@ function MyStoreInventory({ storeName }: { storeName: string }) {
   const [debouncedQuery, setDebouncedQuery] = useState("")
   const [categoryId, setCategoryId] = useState("")
   const [page, setPage] = useState(1)
+
+  const [editingProduct, setEditingProduct] = useState<ManagerProduct | null>(
+    null
+  )
+  const [deleteTarget, setDeleteTarget] = useState<ManagerProduct | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   useEffect(() => {
     const trimmed = searchInput.trim()
@@ -304,6 +356,134 @@ function MyStoreInventory({ storeName }: { storeName: string }) {
 
   function refreshProducts() {
     setReloadTick((prev) => prev + 1)
+  }
+
+  async function handleSaveEdit(
+    values: ProductFields,
+    nextImages: string[]
+  ) {
+    if (!editingProduct || nextImages.length === 0) return
+
+    const patchData: Record<string, unknown> = {}
+    const nextName = values.name.trim()
+    const nextDescription = values.description.trim()
+    const nextUnit = values.unit.trim()
+    const nextPriceMinor = Math.round(Number(values.price) * 100)
+    const nextDiscountMinor = values.discount
+      ? Math.round(Number(values.discount) * 100)
+      : null
+    const nextStock = Number(values.stock)
+
+    if (nextName !== editingProduct.name) patchData.name = nextName
+    if (nextDescription !== editingProduct.description) {
+      patchData.description = nextDescription
+    }
+    if (values.categoryId !== editingProduct.categoryId) {
+      patchData.categoryId = values.categoryId
+    }
+    if (nextUnit !== editingProduct.unit) patchData.unit = nextUnit
+
+    const existingImages = [
+      editingProduct.imageUrl,
+      ...(editingProduct.additionalImages ?? []),
+    ]
+    const imagesChanged =
+      existingImages.length !== nextImages.length ||
+      existingImages.some((url, idx) => url !== nextImages[idx])
+    if (imagesChanged) {
+      patchData.imageUrl = nextImages[0]
+      patchData.additionalImages = nextImages.slice(1)
+    }
+
+    if (nextPriceMinor !== editingProduct.priceMinor) {
+      patchData.priceMinor = nextPriceMinor
+    }
+    if (nextDiscountMinor !== editingProduct.discountPriceMinor) {
+      patchData.discountPriceMinor = nextDiscountMinor
+    }
+    if (nextStock !== editingProduct.stock) patchData.stock = nextStock
+
+    if (Object.keys(patchData).length === 0) {
+      toast.info("No changes to save.")
+      setEditingProduct(null)
+      return
+    }
+
+    try {
+      const res = await fetch(`/api/v1/manager/products/${editingProduct.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(patchData),
+      })
+
+      if (res.status === 401) {
+        router.replace("/login")
+        return
+      }
+
+      const body = (await res.json()) as { message?: string }
+
+      if (!res.ok) {
+        toast.error("Could not update product", {
+          description:
+            body.message || "Please check your entries and try again.",
+        })
+        return
+      }
+
+      toast.success("Product updated", {
+        description: `${nextName} has been updated.`,
+      })
+      setEditingProduct(null)
+      refreshProducts()
+    } catch {
+      toast.error("Connection error", {
+        description: "Unable to update the product right now.",
+      })
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget || deleting) return
+
+    setDeleting(true)
+    try {
+      const res = await fetch(`/api/v1/manager/products/${deleteTarget.id}`, {
+        method: "DELETE",
+        credentials: "include",
+      })
+
+      if (res.status === 401) {
+        router.replace("/login")
+        return
+      }
+
+      const body = (await res.json()) as { message?: string }
+
+      if (!res.ok) {
+        toast.error("Could not delete product", {
+          description: body.message || "Please try again.",
+        })
+        return
+      }
+
+      toast.success("Product deleted", {
+        description: `${deleteTarget.name} has been removed from your store.`,
+      })
+      setDeleteTarget(null)
+      if (products.length === 1 && page > 1) {
+        setPage((prev) => prev - 1)
+      } else {
+        refreshProducts()
+      }
+    } catch {
+      toast.error("Connection error", {
+        description: "Unable to delete the product right now.",
+      })
+    } finally {
+      setDeleting(false)
+    }
   }
 
   return (
@@ -474,7 +654,13 @@ function MyStoreInventory({ storeName }: { storeName: string }) {
             </thead>
             <tbody className="grid gap-3 px-4 pb-4 md:grid-cols-2 xl:table-row-group">
               {products.map((product) => (
-                <ProductRow key={product.id} product={product} />
+                <ProductRow
+                  key={product.id}
+                  product={product}
+                  actionsDisabled={loading || deleting}
+                  onEdit={setEditingProduct}
+                  onDelete={setDeleteTarget}
+                />
               ))}
             </tbody>
           </table>
@@ -527,6 +713,77 @@ function MyStoreInventory({ storeName }: { storeName: string }) {
           </nav>
         </footer>
       </section>
+
+      <Dialog
+        open={Boolean(editingProduct)}
+        onOpenChange={(open) => {
+          if (!open) setEditingProduct(null)
+        }}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
+          <DialogHeader>
+            <DialogTitle>Edit Product</DialogTitle>
+            <DialogDescription>
+              Update product details, pricing, stock, or image for {storeName}.
+            </DialogDescription>
+          </DialogHeader>
+          {editingProduct && (
+            <ProductForm
+              key={editingProduct.id}
+              initialProduct={{
+                name: editingProduct.name,
+                description: editingProduct.description,
+                categoryId: editingProduct.categoryId,
+                unit: editingProduct.unit,
+                price: formatMinorBdtInput(editingProduct.priceMinor),
+                discount:
+                  editingProduct.discountPriceMinor !== null
+                    ? formatMinorBdtInput(editingProduct.discountPriceMinor)
+                    : "",
+                stock: String(editingProduct.stock),
+                imageUrl: editingProduct.imageUrl,
+                additionalImages: editingProduct.additionalImages ?? [],
+              }}
+              initialCategory={{
+                id: editingProduct.categoryId,
+                name: editingProduct.categoryName,
+                isActive: editingProduct.categoryIsActive,
+              }}
+              onSave={handleSaveEdit}
+              onCancel={() => setEditingProduct(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setDeleteTarget(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Delete {deleteTarget?.name ?? "product"}?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This hides the product from your store inventory and public shop
+              while preserving historical order records.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={deleting}
+              onClick={handleConfirmDelete}
+            >
+              {deleting ? "Deleting..." : "Delete product"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
