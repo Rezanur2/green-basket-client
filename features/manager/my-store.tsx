@@ -146,10 +146,10 @@ function ProductRow({
   const statusLabel = availabilityLabels[product.availability]
 
   return (
-    <tr className="grid grid-cols-2 items-center gap-3 rounded-xl border p-4 text-sm wrap-anywhere xl:table-row xl:border-x-0 xl:border-b-0 xl:[&>td]:px-3 xl:[&>td]:py-4">
-      <td className="col-span-2 xl:pl-5!">
+    <tr className="grid grid-cols-2 items-center gap-3 rounded-xl border border-border/70 p-4 text-sm wrap-anywhere transition-colors lg:table-row lg:border-x-0 lg:border-b-0 lg:hover:bg-muted/35 lg:[&>td]:px-3 lg:[&>td]:py-3.5">
+      <td className="col-span-2 lg:pl-5!">
         <div className="flex items-center gap-3">
-          <Avatar className="size-11 shrink-0 rounded-lg">
+          <Avatar className="size-11 shrink-0 rounded-lg border border-border/60">
             <AvatarImage
               src={product.imageUrl}
               alt={product.name}
@@ -160,10 +160,7 @@ function ProductRow({
             </AvatarFallback>
           </Avatar>
           <div className="min-w-0">
-            <p className="font-semibold">{product.name}</p>
-            <p className="line-clamp-1 text-xs text-muted-foreground">
-              {product.description}
-            </p>
+            <p className="font-semibold text-foreground">{product.name}</p>
             <p className="text-xs text-muted-foreground">{product.unit}</p>
           </div>
         </div>
@@ -176,41 +173,45 @@ function ProductRow({
           </span>
         )}
       </td>
-      <td className="font-medium tabular-nums max-xl:text-right">
-        {currency.format(product.effectivePriceMinor / 100)}
+      <td className="font-medium whitespace-nowrap tabular-nums max-lg:text-right">
+        <span>{currency.format(product.effectivePriceMinor / 100)}</span>
         {product.discountPriceMinor !== null && (
           <del className="block text-xs text-muted-foreground">
             {currency.format(product.priceMinor / 100)}
           </del>
         )}
       </td>
-      <td>{product.stock} units</td>
-      <td className="max-xl:text-right">
+      <td className="whitespace-nowrap tabular-nums">
+        {product.stock} {product.stock === 1 ? "unit" : "units"}
+      </td>
+      <td className="max-lg:text-right">
         <span
-          className={`inline-block rounded-full px-2 py-1 text-xs font-medium ${badgeColors[product.availability]}`}
+          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${badgeColors[product.availability]}`}
         >
           {statusLabel}
         </span>
       </td>
-      <td className="col-span-2 xl:pr-5!">
-        <div className="grid grid-cols-2 gap-2 xl:flex xl:justify-end">
+      <td className="col-span-2 lg:pr-5!">
+        <div className="grid grid-cols-2 gap-2 lg:flex lg:justify-end lg:gap-1.5">
           <Button
             type="button"
             variant="outline"
-            className="max-xl:h-10"
+            size="sm"
+            className="h-9 lg:h-8"
             disabled={actionsDisabled}
             onClick={() => onEdit(product)}
           >
-            <Pencil /> Edit
+            <Pencil className="size-3.5" /> Edit
           </Button>
           <Button
             type="button"
-            variant="destructive"
-            className="max-xl:h-10"
+            variant="outline"
+            size="sm"
+            className="h-9 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive lg:h-8"
             disabled={actionsDisabled}
             onClick={() => onDelete(product)}
           >
-            <Trash2 /> Delete
+            <Trash2 className="size-3.5" /> Delete
           </Button>
         </div>
       </td>
@@ -248,7 +249,7 @@ function MyStoreInventory({ storeName }: { storeName: string }) {
 
   const [stockState, setStockState] = useState<"" | StockAvailability>("")
   const [searchInput, setSearchInput] = useState("")
-  const [debouncedQuery, setDebouncedQuery] = useState("")
+  const [debouncedSearch, setDebouncedSearch] = useState("")
   const [categoryId, setCategoryId] = useState("")
   const [page, setPage] = useState(1)
 
@@ -260,15 +261,15 @@ function MyStoreInventory({ storeName }: { storeName: string }) {
 
   useEffect(() => {
     const trimmed = searchInput.trim()
-    if (trimmed === debouncedQuery) return
+    if (trimmed === debouncedSearch) return
 
     const timer = setTimeout(() => {
-      setDebouncedQuery(trimmed)
+      setDebouncedSearch(trimmed)
       setPage(1)
     }, 300)
 
     return () => clearTimeout(timer)
-  }, [searchInput, debouncedQuery])
+  }, [searchInput, debouncedSearch])
 
   useEffect(() => {
     let ignore = false
@@ -281,7 +282,7 @@ function MyStoreInventory({ storeName }: { storeName: string }) {
         page: String(page),
         limit: String(PAGE_SIZE),
       })
-      if (debouncedQuery) params.set("q", debouncedQuery)
+      if (debouncedSearch) params.set("search", debouncedSearch)
       if (categoryId) params.set("categoryId", categoryId)
       if (stockState) params.set("stockState", stockState)
 
@@ -345,11 +346,11 @@ function MyStoreInventory({ storeName }: { storeName: string }) {
     return () => {
       ignore = true
     }
-  }, [page, debouncedQuery, categoryId, stockState, reloadTick, router])
+  }, [page, debouncedSearch, categoryId, stockState, reloadTick, router])
 
   const categoryOptions = meta.categories
   const selectedCategory = categoryOptions.find((cat) => cat.id === categoryId)
-  const hasActiveFilters = Boolean(debouncedQuery || categoryId || stockState)
+  const hasActiveFilters = Boolean(debouncedSearch || categoryId || stockState)
   const showInitialSkeleton = loading && !hasLoaded
   const start = meta.total > 0 ? (meta.page - 1) * meta.limit + 1 : 0
   const end = meta.total > 0 ? start + products.length - 1 : 0
@@ -565,7 +566,7 @@ function MyStoreInventory({ storeName }: { storeName: string }) {
             })}
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
             <div className="relative min-w-0 flex-1">
               <Search
                 className="absolute top-3 left-3 size-4 text-muted-foreground"
@@ -574,42 +575,70 @@ function MyStoreInventory({ storeName }: { storeName: string }) {
               <Input
                 type="search"
                 aria-label="Search products"
-                placeholder="Search products by name"
+                placeholder="Search products by name..."
                 className="h-10 pl-9"
                 disabled={!hasLoaded && loading}
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
               />
             </div>
-            <Select
-              modal={false}
-              disabled={!hasLoaded && loading}
-              value={categoryId}
-              onValueChange={(value) => {
-                setCategoryId(value ?? "")
-                setPage(1)
-              }}
-            >
-              <SelectTrigger
-                aria-label="Filter by category"
-                className="h-10! w-full sm:w-52"
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+              <Select
+                modal={false}
+                disabled={!hasLoaded && loading}
+                value={categoryId}
+                onValueChange={(value) => {
+                  setCategoryId(value ?? "")
+                  setPage(1)
+                }}
               >
-                <SelectValue>
-                  {selectedCategory
-                    ? `${selectedCategory.name}${selectedCategory.isActive ? "" : " (Inactive)"}`
-                    : "All categories"}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent align="end" alignItemWithTrigger={false}>
-                <SelectItem value="">All categories</SelectItem>
-                {categoryOptions.map((cat) => (
-                  <SelectItem key={cat.id} value={cat.id}>
-                    {cat.name}
-                    {cat.isActive ? "" : " (Inactive)"}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+                <SelectTrigger
+                  aria-label="Filter by category"
+                  className="h-10! w-full sm:w-48"
+                >
+                  <SelectValue>
+                    {selectedCategory
+                      ? `${selectedCategory.name}${selectedCategory.isActive ? "" : " (Inactive)"}`
+                      : "All categories"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent align="end" alignItemWithTrigger={false}>
+                  <SelectItem value="">All categories</SelectItem>
+                  {categoryOptions.map((cat) => (
+                    <SelectItem key={cat.id} value={cat.id}>
+                      {cat.name}
+                      {cat.isActive ? "" : " (Inactive)"}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select
+                modal={false}
+                disabled={!hasLoaded && loading}
+                value={stockState}
+                onValueChange={(value) => {
+                  setStockState((value ?? "") as "" | StockAvailability)
+                  setPage(1)
+                }}
+              >
+                <SelectTrigger
+                  aria-label="Filter by stock status"
+                  className="h-10! w-full sm:w-40"
+                >
+                  <SelectValue>
+                    {stockState
+                      ? availabilityLabels[stockState]
+                      : "All stock"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent align="end" alignItemWithTrigger={false}>
+                  <SelectItem value="">All stock</SelectItem>
+                  <SelectItem value="AVAILABLE">Available</SelectItem>
+                  <SelectItem value="LOW_STOCK">Low stock</SelectItem>
+                  <SelectItem value="OUT_OF_STOCK">Out of stock</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </div>
 
@@ -638,32 +667,34 @@ function MyStoreInventory({ storeName }: { storeName: string }) {
             </Button>
           </div>
         ) : products.length ? (
-          <table
-            aria-label="Products"
-            className={`block w-full table-fixed transition-opacity xl:table ${loading ? "opacity-60" : ""}`}
-          >
-            <thead className="hidden border-y bg-muted/60 text-left text-xs xl:table-header-group">
-              <tr className="[&>th]:p-3">
-                <th className="pl-5!">Product</th>
-                <th>Category</th>
-                <th>Price</th>
-                <th className="w-24">Stock</th>
-                <th className="w-32">Availability</th>
-                <th className="w-52 pr-5! text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="grid gap-3 px-4 pb-4 md:grid-cols-2 xl:table-row-group">
-              {products.map((product) => (
-                <ProductRow
-                  key={product.id}
-                  product={product}
-                  actionsDisabled={loading || deleting}
-                  onEdit={setEditingProduct}
-                  onDelete={setDeleteTarget}
-                />
-              ))}
-            </tbody>
-          </table>
+          <div className="overflow-x-auto">
+            <table
+              aria-label="Products"
+              className={`block w-full transition-opacity lg:table ${loading ? "opacity-60" : ""}`}
+            >
+              <thead className="hidden border-y bg-muted/60 text-left text-xs lg:table-header-group">
+                <tr className="[&>th]:p-3">
+                  <th className="lg:pl-5!">Product</th>
+                  <th>Category</th>
+                  <th>Price</th>
+                  <th>Stock</th>
+                  <th>Availability</th>
+                  <th className="text-right lg:pr-5!">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="grid grid-cols-1 gap-3 px-4 pb-4 md:grid-cols-2 lg:table-row-group">
+                {products.map((product) => (
+                  <ProductRow
+                    key={product.id}
+                    product={product}
+                    actionsDisabled={loading || deleting}
+                    onEdit={setEditingProduct}
+                    onDelete={setDeleteTarget}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
         ) : (
           <div role="status" className="border-t px-5 py-12 text-center">
             <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-primary/10 text-secondary dark:text-primary">
@@ -680,7 +711,7 @@ function MyStoreInventory({ storeName }: { storeName: string }) {
           </div>
         )}
 
-        <footer className="flex flex-col items-center justify-between gap-3 border-t px-3 py-4 text-sm sm:flex-row sm:px-5">
+        <footer className="flex flex-col items-center justify-between gap-3 border-t border-border/70 bg-muted/20 px-4 py-3.5 text-sm sm:flex-row sm:px-5">
           <p className="text-muted-foreground tabular-nums">
             {hasLoaded && !error
               ? `Showing ${start}–${end} of ${meta.total} products`
@@ -691,24 +722,26 @@ function MyStoreInventory({ storeName }: { storeName: string }) {
               type="button"
               variant="outline"
               size="sm"
-              className="h-9"
+              className="h-8.5"
               disabled={loading || meta.page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
-              <ChevronLeft /> Previous
+              <ChevronLeft className="size-4" /> Previous
             </Button>
-            <span className="text-xs tabular-nums">
-              {hasLoaded && !error ? `${meta.page} / ${meta.totalPages}` : "—"}
+            <span className="min-w-16 text-center text-xs font-medium text-muted-foreground tabular-nums">
+              {hasLoaded && !error
+                ? `Page ${meta.page} of ${meta.totalPages}`
+                : "—"}
             </span>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="h-9"
+              className="h-8.5"
               disabled={loading || meta.page >= meta.totalPages}
               onClick={() => setPage((p) => p + 1)}
             >
-              Next <ChevronRight />
+              Next <ChevronRight className="size-4" />
             </Button>
           </nav>
         </footer>
