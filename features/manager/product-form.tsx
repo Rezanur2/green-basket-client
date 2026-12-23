@@ -1,7 +1,9 @@
 "use client"
 
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useContext, useEffect, useState } from "react"
+import { toast } from "sonner"
 import {
   ArrowLeft,
   LockKeyhole,
@@ -44,7 +46,7 @@ interface CategoryOption {
 
 interface ProductFormProps {
   initialProduct?: ProductFields & { imageUrl: string }
-  onSave?: (values: ProductFields, imageUrl: string) => void
+  onSave?: (values: ProductFields, imageUrl: string) => void | Promise<void>
 }
 
 function validPrice(value: string) {
@@ -57,10 +59,20 @@ function validPrice(value: string) {
 
 function validate(values: ProductFields) {
   const errors: Partial<Record<keyof ProductFields, string>> = {}
-  if (!values.name.trim()) errors.name = "Enter a product name."
-  if (!values.description.trim()) errors.description = "Describe the product."
+  const name = values.name.trim()
+  const description = values.description.trim()
+  const unit = values.unit.trim()
+
+  if (name.length < 2 || name.length > 120) {
+    errors.name = "Product name must be between 2 and 120 characters."
+  }
+  if (!description || description.length > 2000) {
+    errors.description = "Description must be between 1 and 2000 characters."
+  }
   if (!values.categoryId) errors.categoryId = "Choose a category."
-  if (!values.unit.trim()) errors.unit = "Enter the quantity per unit."
+  if (!unit || unit.length > 40) {
+    errors.unit = "Unit must be between 1 and 40 characters."
+  }
   if (!validPrice(values.price))
     errors.price = "Enter a positive price with up to two decimal places."
   if (
@@ -81,6 +93,7 @@ function validate(values: ProductFields) {
 }
 
 export function ProductForm({ initialProduct, onSave }: ProductFormProps) {
+  const router = useRouter()
   const store = useContext(AssignedStoreContext)
   const reduceMotion = useReducedMotion()
   const [categories, setCategories] = useState<CategoryOption[]>([])
@@ -95,6 +108,7 @@ export function ProductForm({ initialProduct, onSave }: ProductFormProps) {
     initialProduct?.imageUrl ?? null
   )
   const [uploadingImage, setUploadingImage] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [touched, setTouched] = useState<
     Partial<Record<keyof ProductFields, boolean>>
   >({})
@@ -147,11 +161,93 @@ export function ProductForm({ initialProduct, onSave }: ProductFormProps) {
   )
   const errors = validate(values)
   const canSave =
-    !!onSave &&
+    !submitting &&
     !uploadingImage &&
     !!imageUrl &&
     !!selectedCategory &&
-    !Object.keys(errors).length
+    !Object.keys(errors).length &&
+    (!initialProduct || !!onSave)
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!canSave || !imageUrl) return
+
+    if (onSave) {
+      setSubmitting(true)
+      try {
+        await onSave(values, imageUrl)
+      } finally {
+        setSubmitting(false)
+      }
+      return
+    }
+
+    const productData = {
+      name: values.name.trim(),
+      description: values.description.trim(),
+      categoryId: values.categoryId,
+      unit: values.unit.trim(),
+      imageUrl,
+      priceMinor: Math.round(Number(values.price) * 100),
+      discountPriceMinor: values.discount
+        ? Math.round(Number(values.discount) * 100)
+        : null,
+      stock: Number(values.stock),
+    }
+
+    let navigated = false
+    setSubmitting(true)
+    try {
+      const res = await fetch("/api/v1/manager/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify(productData),
+      })
+
+      if (res.status === 401) {
+        navigated = true
+        router.replace("/login")
+        return
+      }
+
+      const body = (await res.json()) as {
+        success?: boolean
+        message?: string
+      }
+
+      if (res.status === 403) {
+        toast.error("Access denied", {
+          description:
+            body.message ||
+            "Only active managers with an active store can add products.",
+        })
+        return
+      }
+
+      if (!res.ok) {
+        toast.error("Could not add product", {
+          description:
+            body.message || "Please check your entries and try again.",
+        })
+        return
+      }
+
+      toast.success("Product added", {
+        description: `${productData.name} is now in your store inventory.`,
+      })
+      navigated = true
+      router.replace("/dashboard/manager/store")
+    } catch {
+      toast.error("Connection error", {
+        description: "Unable to save the product right now.",
+      })
+    } finally {
+      if (!navigated) {
+        setSubmitting(false)
+      }
+    }
+  }
 
   function getCategoryPlaceholder() {
     if (loadingCategories) return "Loading categories..."
@@ -223,10 +319,7 @@ export function ProductForm({ initialProduct, onSave }: ProductFormProps) {
       </header>
       <form
         className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1.8fr)_minmax(17rem,1fr)]"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (canSave && imageUrl) onSave?.(values, imageUrl)
-        }}
+        onSubmit={handleSubmit}
       >
         <section className="min-w-0 space-y-5 rounded-xl border bg-card p-5 shadow-xs sm:p-6">
           <h2 className="font-semibold">Product details</h2>
@@ -330,13 +423,6 @@ export function ProductForm({ initialProduct, onSave }: ProductFormProps) {
             onChange={setImageUrl}
             onUploadingChange={setUploadingImage}
           />
-          {!onSave && (
-            <p className="text-sm leading-5 text-muted-foreground">
-              Selected images upload to ImgBB right away, and you can check your
-              entries. Saving products is unavailable until product creation is
-              connected.
-            </p>
-          )}
           <div className="grid grid-cols-2 gap-2">
             <Link
               href="/dashboard/manager/store"
@@ -348,7 +434,13 @@ export function ProductForm({ initialProduct, onSave }: ProductFormProps) {
               Cancel
             </Link>
             <Button type="submit" className="h-11 px-1" disabled={!canSave}>
-              {initialProduct ? (
+              {submitting ? (
+                initialProduct ? (
+                  "Saving..."
+                ) : (
+                  "Adding..."
+                )
+              ) : initialProduct ? (
                 <>
                   <Save /> Save changes
                 </>
