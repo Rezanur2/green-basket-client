@@ -11,23 +11,12 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet"
 
+import { PRICE_RANGES } from "./shop-search"
+
 interface Option {
   id: string
   name: string
 }
-
-export interface PriceRangeOption extends Option {
-  minPriceMinor?: number
-  maxPriceMinor?: number
-}
-
-export const PRICE_RANGES: PriceRangeOption[] = [
-  { id: "", name: "All prices" },
-  { id: "under-100", name: "Under ৳100", maxPriceMinor: 9999 },
-  { id: "100-499", name: "৳100 – ৳499.99", minPriceMinor: 10000, maxPriceMinor: 49999 },
-  { id: "500-1000", name: "৳500 – ৳1,000", minPriceMinor: 50000, maxPriceMinor: 100000 },
-  { id: "over-1000", name: "Over ৳1,000", minPriceMinor: 100001 },
-]
 
 interface ProductFiltersProps {
   categoryId: string

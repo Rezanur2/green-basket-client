@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { AlertCircle, PackageOpen, RefreshCw, Search, Tag } from "lucide-react"
 import {
   ProductCard,
@@ -16,14 +17,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { PRICE_RANGES, ProductFilters } from "./product-filters"
-
-const SORT_OPTIONS = [
-  { value: "featured", label: "Featured" },
-  { value: "newest", label: "Newest" },
-  { value: "price_asc", label: "Price: Low to High" },
-  { value: "price_desc", label: "Price: High to Low" },
-]
+import { ProductFilters } from "./product-filters"
+import {
+  PRICE_RANGES,
+  SORT_OPTIONS,
+  buildShopUrl,
+  readShopSearchParams,
+} from "./shop-search"
 
 interface ProductsResponse {
   success?: boolean
@@ -37,43 +37,90 @@ interface ProductsResponse {
 const gridClass = "mt-5 grid auto-rows-fr gap-5 sm:grid-cols-2 xl:grid-cols-3"
 
 export function ShopCatalog() {
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+
+  const {
+    search,
+    categoryId,
+    storeId,
+    priceRange,
+    inStockOnly,
+    onSaleOnly,
+    sort,
+  } = readShopSearchParams(searchParams)
+
   const [products, setProducts] = useState<ShopProduct[]>([])
   const [total, setTotal] = useState<number | null>(null)
   const [offerCount, setOfferCount] = useState(0)
   const hasLoaded = total !== null
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
-  const [searchInput, setSearchInput] = useState("")
-  const [debouncedSearch, setDebouncedSearch] = useState("")
-  const [categoryId, setCategoryId] = useState("")
-  const [priceRange, setPriceRange] = useState("")
-  const [storeId, setStoreId] = useState("")
-  const [inStockOnly, setInStockOnly] = useState(false)
-  const [onSaleOnly, setOnSaleOnly] = useState(false)
-  const [sort, setSort] = useState("featured")
+  const [searchDraft, setSearchDraft] = useState<string | null>(null)
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [reloadTick, setReloadTick] = useState(0)
 
+  const searchInputValue = searchDraft ?? search
+
+  function clearPendingSearch() {
+    if (searchTimerRef.current) {
+      clearTimeout(searchTimerRef.current)
+      searchTimerRef.current = null
+    }
+  }
+
+  function updateUrl(updates: Record<string, string | boolean | undefined>) {
+    const currentParams = new URLSearchParams(window.location.search)
+    const nextUpdates = { ...updates }
+
+    if (searchTimerRef.current && searchDraft !== null) {
+      clearPendingSearch()
+      nextUpdates.search = searchDraft.trim()
+      setSearchDraft(null)
+    }
+
+    const nextUrl = buildShopUrl(pathname, currentParams, nextUpdates)
+    router.push(nextUrl, { scroll: false })
+  }
+
   function resetFilters() {
-    setSearchInput("")
-    setDebouncedSearch("")
-    setCategoryId("")
-    setPriceRange("")
-    setStoreId("")
-    setInStockOnly(false)
-    setOnSaleOnly(false)
-    setSort("featured")
+    clearPendingSearch()
+    setSearchDraft(null)
+    router.push(pathname, { scroll: false })
+  }
+
+  function handleSearchChange(value: string) {
+    setSearchDraft(value)
+    clearPendingSearch()
+
+    const trimmed = value.trim()
+    if (trimmed === search) return
+
+    searchTimerRef.current = setTimeout(() => {
+      searchTimerRef.current = null
+      const currentParams = new URLSearchParams(window.location.search)
+      const nextUrl = buildShopUrl(pathname, currentParams, {
+        search: trimmed,
+      })
+      setSearchDraft(null)
+      router.replace(nextUrl, { scroll: false })
+    }, 300)
   }
 
   useEffect(() => {
-    const trimmed = searchInput.trim()
-    if (trimmed === debouncedSearch) return
+    function handlePopState() {
+      clearPendingSearch()
+      setSearchDraft(null)
+    }
 
-    const timer = setTimeout(() => {
-      setDebouncedSearch(trimmed)
-    }, 300)
+    window.addEventListener("popstate", handlePopState)
 
-    return () => clearTimeout(timer)
-  }, [searchInput, debouncedSearch])
+    return () => {
+      clearPendingSearch()
+      window.removeEventListener("popstate", handlePopState)
+    }
+  }, [])
 
   useEffect(() => {
     let ignore = false
@@ -83,8 +130,8 @@ export function ShopCatalog() {
       setError("")
 
       const params = new URLSearchParams()
-      if (debouncedSearch) {
-        params.set("search", debouncedSearch)
+      if (search) {
+        params.set("search", search)
       }
       if (categoryId) params.set("categoryId", categoryId)
       if (storeId) params.set("storeId", storeId)
@@ -98,10 +145,7 @@ export function ShopCatalog() {
       if (inStockOnly) params.set("inStock", "true")
       if (onSaleOnly) params.set("offers", "true")
       params.set("sort", sort)
-      const queryString = params.toString()
-      const url = queryString
-        ? `/api/v1/products?${queryString}`
-        : "/api/v1/products"
+      const url = `/api/v1/products?${params}`
 
       try {
         const res = await fetch(url)
@@ -140,7 +184,7 @@ export function ShopCatalog() {
       ignore = true
     }
   }, [
-    debouncedSearch,
+    search,
     categoryId,
     priceRange,
     storeId,
@@ -176,8 +220,8 @@ export function ShopCatalog() {
             aria-label="Search products"
             placeholder="Search tomatoes, rice, honey..."
             className="h-10 pl-9"
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
+            value={searchInputValue}
+            onChange={(event) => handleSearchChange(event.target.value)}
           />
         </div>
       </header>
@@ -189,11 +233,11 @@ export function ShopCatalog() {
           storeId={storeId}
           inStockOnly={inStockOnly}
           onSaleOnly={onSaleOnly}
-          onCategoryChange={setCategoryId}
-          onPriceRangeChange={setPriceRange}
-          onStoreChange={setStoreId}
-          onInStockChange={setInStockOnly}
-          onSaleChange={setOnSaleOnly}
+          onCategoryChange={(id) => updateUrl({ categoryId: id })}
+          onPriceRangeChange={(id) => updateUrl({ priceRange: id })}
+          onStoreChange={(id) => updateUrl({ storeId: id })}
+          onInStockChange={(checked) => updateUrl({ inStock: checked })}
+          onSaleChange={(checked) => updateUrl({ offers: checked })}
           onReset={resetFilters}
         />
         <section aria-label="Products" className="min-w-0">
@@ -228,7 +272,7 @@ export function ShopCatalog() {
                 <button
                   type="button"
                   aria-pressed={onSaleOnly}
-                  onClick={() => setOnSaleOnly((prev) => !prev)}
+                  onClick={() => updateUrl({ offers: !onSaleOnly })}
                   className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ${
                     onSaleOnly
                       ? "border-primary bg-primary/15 text-secondary dark:text-primary"
@@ -244,7 +288,7 @@ export function ShopCatalog() {
                   <Select
                     value={sort}
                     onValueChange={(value) => {
-                      if (value) setSort(value)
+                      if (value) updateUrl({ sort: value })
                     }}
                   >
                     <SelectTrigger
@@ -319,8 +363,8 @@ export function ShopCatalog() {
               <p className="mt-1 text-sm text-muted-foreground">
                 {categoryId || storeId || priceRange || inStockOnly || onSaleOnly
                   ? "Try adjusting your filters or reset all filters."
-                  : debouncedSearch
-                    ? `No products matched "${debouncedSearch}". Try another keyword.`
+                  : search
+                    ? `No products matched "${search}". Try another keyword.`
                     : "Check back soon for fresh groceries."}
               </p>
             </div>
