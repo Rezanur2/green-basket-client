@@ -1,6 +1,12 @@
 "use client"
 
-import { useEffect, useRef, useState, type FormEvent } from "react"
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react"
@@ -15,6 +21,9 @@ const linkStyle =
   "rounded-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
 const inputStyle =
   "h-11 w-full rounded-md border border-foreground/25 bg-card px-3 text-base transition-colors placeholder:text-muted-foreground focus:border-ring focus:outline-2 focus-visible:outline-ring/30 aria-invalid:border-destructive sm:text-sm"
+
+const subscribeToNothing = () => () => {}
+const getServerNextPath = () => null
 
 function getSafeNextPath() {
   const next = new URLSearchParams(window.location.search).get("next")
@@ -56,6 +65,14 @@ export function LoginForm() {
   const [showPassword, setShowPassword] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const safeNext = useSyncExternalStore(
+    subscribeToNothing,
+    getSafeNextPath,
+    getServerNextPath,
+  )
+  const registerHref = safeNext
+    ? `/register?next=${encodeURIComponent(safeNext)}`
+    : "/register"
   const handledOAuthErrorRef = useRef(false)
 
   useEffect(() => {
@@ -269,7 +286,7 @@ export function LoginForm() {
 
       <p className="border-t pt-5 text-center text-muted-foreground">
         New to GreenBasket?{" "}
-        <Link className={linkStyle} href="/register">
+        <Link className={linkStyle} href={registerHref}>
           Register
         </Link>
       </p>

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type FormEvent } from "react"
+import { useState, useSyncExternalStore, type FormEvent } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowRight, Eye, EyeOff, ImageIcon, LockKeyhole, Mail } from "lucide-react"
@@ -30,11 +30,50 @@ const inputStyle =
 const passwordHint =
   "Use at least 6 characters with an uppercase and a lowercase letter."
 
+const subscribeToNothing = () => () => {}
+const getServerNextPath = () => null
+
+function getSafeNextPath() {
+  const next = new URLSearchParams(window.location.search).get("next")
+
+  if (
+    !next ||
+    !next.startsWith("/") ||
+    next.startsWith("//") ||
+    next.startsWith("/\\")
+  ) {
+    return null
+  }
+
+  try {
+    const parsed = new URL(next, window.location.origin)
+
+    if (
+      parsed.origin !== window.location.origin ||
+      parsed.pathname.startsWith("//")
+    ) {
+      return null
+    }
+
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`
+  } catch {
+    return null
+  }
+}
+
 export function RegisterForm() {
   const router = useRouter()
   const [showPassword, setShowPassword] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const safeNext = useSyncExternalStore(
+    subscribeToNothing,
+    getSafeNextPath,
+    getServerNextPath,
+  )
+  const loginHref = safeNext
+    ? `/login?next=${encodeURIComponent(safeNext)}`
+    : "/login"
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -107,10 +146,13 @@ export function RegisterForm() {
       }
 
       if (data) {
+        const safeNext = getSafeNextPath()
         toast.success("Account created", {
           description: "Please sign in to start shopping with GreenBasket.",
         })
-        router.push("/login")
+        router.push(
+          safeNext ? `/login?next=${encodeURIComponent(safeNext)}` : "/login",
+        )
       }
     } catch {
       toast.error("Connection error", {
@@ -123,10 +165,21 @@ export function RegisterForm() {
 
   async function handleGoogleSignIn() {
     try {
+      const safeNext = getSafeNextPath()
+      const callback = new URL(safeNext || "/", window.location.origin)
+      callback.searchParams.set("auth", "google")
+      if (!safeNext) {
+        callback.searchParams.set("roleRedirect", "1")
+      }
+
+      const errorUrl = new URL("/login", window.location.origin)
+      errorUrl.searchParams.set("auth", "google_error")
+      if (safeNext) errorUrl.searchParams.set("next", safeNext)
+
       const { error } = await authClient.signIn.social({
         provider: "google",
-        callbackURL: "/?auth=google",
-        errorCallbackURL: "/login?auth=google_error",
+        callbackURL: `${callback.pathname}${callback.search}${callback.hash}`,
+        errorCallbackURL: `${errorUrl.pathname}${errorUrl.search}`,
       })
 
       if (error) {
@@ -305,7 +358,7 @@ export function RegisterForm() {
 
       <p className="border-t pt-5 text-center text-muted-foreground">
         Already have an account?{" "}
-        <Link className={linkStyle} href="/login">
+        <Link className={linkStyle} href={loginHref}>
           Login
         </Link>
       </p>
