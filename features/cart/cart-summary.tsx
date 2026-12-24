@@ -13,7 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import type { CartData } from "@/features/cart/cart-context"
+import type { CartData } from "@/types/cart"
 
 const DELIVERY_FEE_PER_STORE_MINOR = 6000
 

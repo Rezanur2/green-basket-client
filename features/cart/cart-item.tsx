@@ -6,7 +6,7 @@ import { AlertTriangle, Minus, Package, Plus, Trash2 } from "lucide-react"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import type { CartItem, CartWarning } from "@/features/cart/cart-context"
+import type { CartItem, CartWarning } from "@/types/cart"
 
 const currency = new Intl.NumberFormat("en-BD", {
   style: "currency",
