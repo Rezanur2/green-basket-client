@@ -19,6 +19,7 @@ import {
 import { motion, useReducedMotion } from "motion/react"
 import { ProductCard, type ShopProduct } from "@/components/shared/product-card"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { useCart } from "@/features/cart/cart-context"
 import { authClient } from "@/lib/auth-client"
 
 interface ProductStoreSummary {
@@ -111,6 +112,7 @@ export function ProductDetails({ productId }: { productId: string }) {
   const router = useRouter()
   const reduceMotion = useReducedMotion()
   const { data: session, isPending } = authClient.useSession()
+  const { addToCart, addingProductId } = useCart()
 
   const [product, setProduct] = useState<ProductDetailsData | null>(null)
   const [relatedProducts, setRelatedProducts] = useState<ShopProduct[]>([])
@@ -287,6 +289,7 @@ export function ProductDetails({ productId }: { productId: string }) {
   const status = stockMeta(product.stock)
   const isCustomer = session.user.role === "CUSTOMER"
   const outOfStock = product.stock <= 0
+  const isAdding = addingProductId === product.id
   const totalMinor = product.effectivePriceMinor * Math.max(1, quantity)
 
   return (
@@ -471,22 +474,25 @@ export function ProductDetails({ productId }: { productId: string }) {
 
               <Button
                 type="button"
-                disabled
+                disabled={outOfStock || !isCustomer || isAdding}
+                onClick={() => void addToCart(product.id, quantity, product.name)}
                 className="h-11 w-full gap-2 text-sm font-semibold"
               >
                 <ShoppingCart className="size-4" aria-hidden="true" />
                 {outOfStock
                   ? "Out of Stock"
-                  : `Add to Cart — ${currency.format(totalMinor / 100)}`}
+                  : isAdding
+                    ? "Adding..."
+                    : `Add to Cart — ${currency.format(totalMinor / 100)}`}
               </Button>
 
-              <p className="text-xs text-muted-foreground">
-                {outOfStock
-                  ? "This item is currently out of stock."
-                  : !isCustomer
-                    ? "Only customer accounts can add items to the cart."
-                    : "Cart checkout will be enabled in the next step."}
-              </p>
+              {(outOfStock || !isCustomer) && (
+                <p className="text-xs text-muted-foreground">
+                  {outOfStock
+                    ? "This item is currently out of stock."
+                    : "Only customer accounts can add items to the cart."}
+                </p>
+              )}
             </div>
 
             <div className="mt-6 rounded-xl border border-border bg-muted/40 p-4">

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation"
 import { Menu, ShoppingCart } from "lucide-react"
 
 import { authClient } from "@/lib/auth-client"
+import { useCart } from "@/features/cart/cart-context"
 import { Logo } from "@/components/shared/logo"
 import {
   Sheet,
@@ -20,9 +21,11 @@ interface NavbarProps {
   cartCount?: number
 }
 
-export function Navbar({ cartCount = 0 }: NavbarProps) {
+export function Navbar({ cartCount }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const currentPath = usePathname()
+  const { totalQty } = useCart()
+  const displayCartCount = cartCount ?? totalQty
 
   function isActiveLink(href: string) {
     return currentPath === href || currentPath.startsWith(`${href}/`)
@@ -78,13 +81,13 @@ export function Navbar({ cartCount = 0 }: NavbarProps) {
         <div className="flex items-center justify-self-end gap-2 sm:gap-3">
           <Link
             href="/cart"
-            aria-label={`Shopping cart, ${cartCount} items`}
+            aria-label={`Shopping cart, ${displayCartCount} items`}
             className="inline-flex h-10 items-center gap-2 rounded-full px-2 text-sm font-semibold text-foreground transition-colors hover:bg-[#CBE8D2] hover:text-secondary dark:hover:text-accent dark:hover:bg-muted active:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ShoppingCart className="h-4 w-4 text-secondary dark:text-accent" aria-hidden="true" />
             <span className="hidden md:inline">Cart</span>
             <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground tabular-nums">
-              {cartCount}
+              {displayCartCount}
             </span>
           </Link>
 

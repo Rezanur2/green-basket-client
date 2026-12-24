@@ -5,6 +5,8 @@ import Link from "next/link"
 import { Plus } from "lucide-react"
 import { motion, useReducedMotion } from "motion/react"
 import { Button, buttonVariants } from "@/components/ui/button"
+import { useCart } from "@/features/cart/cart-context"
+import { authClient } from "@/lib/auth-client"
 
 export interface ShopProduct {
   _id: string
@@ -34,7 +36,13 @@ function stockStatus(stock: number) {
 
 export function ProductCard({ product }: { product: ShopProduct }) {
   const reduceMotion = useReducedMotion()
+  const { data: session } = authClient.useSession()
+  const { addToCart, addingProductId } = useCart()
   const { priceMinor, effectivePriceMinor, stock } = product
+  const isGuest = !session?.user
+  const isCustomer = session?.user?.role === "CUSTOMER"
+  const isAdding = addingProductId === product._id
+  const canAdd = stock > 0 && (isGuest || isCustomer) && !isAdding
   const discounted = effectivePriceMinor < priceMinor
   const discountPercent = discounted
     ? Math.round(((priceMinor - effectivePriceMinor) / priceMinor) * 100)
@@ -105,19 +113,22 @@ export function ProductCard({ product }: { product: ShopProduct }) {
           </Link>
           <Button
             type="button"
-            disabled
+            disabled={!canAdd}
+            onClick={() => void addToCart(product._id, 1, product.name)}
             className={
               stock > 0
-                ? "h-9 text-xs disabled:opacity-100 motion-safe:enabled:transition-transform motion-safe:enabled:active:scale-[0.98]"
+                ? "h-9 text-xs motion-safe:enabled:transition-transform motion-safe:enabled:active:scale-[0.98]"
                 : "h-9 bg-muted text-xs text-muted-foreground"
             }
           >
-            {stock > 0 ? (
+            {stock <= 0 ? (
+              "Sold out"
+            ) : isAdding ? (
+              "Adding..."
+            ) : (
               <>
                 <Plus className="size-3.5" /> Add
               </>
-            ) : (
-              "Sold out"
             )}
           </Button>
         </div>
