@@ -57,11 +57,20 @@ export function ShopCatalog() {
   const hasLoaded = total !== null
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
-  const [searchDraft, setSearchDraft] = useState<string | null>(null)
+  const [searchInput, setSearchInput] = useState(search)
+  const [pendingSearch, setPendingSearch] = useState<string | null>(null)
+  const [prevUrlSearch, setPrevUrlSearch] = useState(search)
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [reloadTick, setReloadTick] = useState(0)
 
-  const searchInputValue = searchDraft ?? search
+  if (search !== prevUrlSearch) {
+    setPrevUrlSearch(search)
+    if (pendingSearch === null) {
+      setSearchInput(search)
+    } else if (search === pendingSearch) {
+      setPendingSearch(null)
+    }
+  }
 
   function clearPendingSearch() {
     if (searchTimerRef.current) {
@@ -74,10 +83,11 @@ export function ShopCatalog() {
     const currentParams = new URLSearchParams(window.location.search)
     const nextUpdates = { ...updates }
 
-    if (searchTimerRef.current && searchDraft !== null) {
+    if (searchTimerRef.current) {
       clearPendingSearch()
-      nextUpdates.search = searchDraft.trim()
-      setSearchDraft(null)
+      const trimmed = searchInput.trim()
+      nextUpdates.search = trimmed
+      setPendingSearch(trimmed === search ? null : trimmed)
     }
 
     const nextUrl = buildShopUrl(pathname, currentParams, nextUpdates)
@@ -86,24 +96,28 @@ export function ShopCatalog() {
 
   function resetFilters() {
     clearPendingSearch()
-    setSearchDraft(null)
+    setPendingSearch(null)
+    setSearchInput("")
     router.push(pathname, { scroll: false })
   }
 
   function handleSearchChange(value: string) {
-    setSearchDraft(value)
+    setSearchInput(value)
     clearPendingSearch()
 
     const trimmed = value.trim()
-    if (trimmed === search) return
+    if (trimmed === search) {
+      setPendingSearch(null)
+      return
+    }
 
+    setPendingSearch(trimmed)
     searchTimerRef.current = setTimeout(() => {
       searchTimerRef.current = null
       const currentParams = new URLSearchParams(window.location.search)
       const nextUrl = buildShopUrl(pathname, currentParams, {
         search: trimmed,
       })
-      setSearchDraft(null)
       router.replace(nextUrl, { scroll: false })
     }, 300)
   }
@@ -111,7 +125,11 @@ export function ShopCatalog() {
   useEffect(() => {
     function handlePopState() {
       clearPendingSearch()
-      setSearchDraft(null)
+      setPendingSearch(null)
+      const { search: urlSearch } = readShopSearchParams(
+        new URLSearchParams(window.location.search),
+      )
+      setSearchInput(urlSearch)
     }
 
     window.addEventListener("popstate", handlePopState)
@@ -220,7 +238,7 @@ export function ShopCatalog() {
             aria-label="Search products"
             placeholder="Search tomatoes, rice, honey..."
             className="h-10 pl-9"
-            value={searchInputValue}
+            value={searchInput}
             onChange={(event) => handleSearchChange(event.target.value)}
           />
         </div>
@@ -317,7 +335,7 @@ export function ShopCatalog() {
             </div>
           )}
 
-          {loading && !hasLoaded ? (
+          {loading ? (
             <div role="status" className={gridClass}>
               <span className="sr-only">Loading products</span>
               {Array.from({ length: 6 }, (_, index) => (
@@ -370,9 +388,9 @@ export function ShopCatalog() {
             </div>
           )}
 
-          {products.length > 0 && (
+          {!loading && products.length > 0 && (
             <div
-              className={`${gridClass} transition-opacity ${loading ? "opacity-60" : ""}`}
+              className={gridClass}
             >
               {products.map((product) => (
                 <ProductCard key={product._id} product={product} />
