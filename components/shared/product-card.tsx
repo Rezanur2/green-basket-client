@@ -2,7 +2,7 @@
 
 import Image from "next/image"
 import Link from "next/link"
-import { Plus } from "lucide-react"
+import { Minus, Plus } from "lucide-react"
 import { motion, useReducedMotion } from "motion/react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { useCart } from "@/features/cart/cart-context"
@@ -27,22 +27,64 @@ const currency = new Intl.NumberFormat("en-BD", {
 })
 
 function stockStatus(stock: number) {
-  if (stock <= 0) return { label: "Out of stock", color: "text-destructive" }
-  if (stock <= 5) {
-    return { label: "Low stock", color: "text-amber-700 dark:text-amber-400" }
+  if (stock <= 0) {
+    return {
+      label: "Out of stock",
+      color: "text-destructive",
+    }
   }
-  return { label: "In stock", color: "text-secondary dark:text-primary" }
+
+  if (stock <= 5) {
+    return {
+      label: `Low stock (${stock} left)`,
+      color: "text-amber-700 dark:text-amber-400",
+    }
+  }
+
+  return {
+    label: `In stock (${stock} left)`,
+    color: "text-secondary dark:text-primary",
+  }
 }
 
 export function ProductCard({ product }: { product: ShopProduct }) {
   const reduceMotion = useReducedMotion()
-  const { data: session } = authClient.useSession()
-  const { addToCart, addingProductId } = useCart()
+  const { data: session, isPending } = authClient.useSession()
+  const {
+    cart,
+    loadingCart,
+    cartError,
+    isCartMutating,
+    addToCart,
+    addingProductId,
+    updateCartItem,
+    removeCartItem,
+  } = useCart()
   const { priceMinor, effectivePriceMinor, stock } = product
   const isGuest = !session?.user
   const isCustomer = session?.user?.role === "CUSTOMER"
   const isAdding = addingProductId === product._id
-  const canAdd = stock > 0 && (isGuest || isCustomer) && !isAdding
+  const cartItem = isCustomer
+    ? cart?.items.find((item) => item.productId === product._id)
+    : undefined
+
+  const quantity = cartItem?.qty ?? 0
+  const availableStock = Math.min(stock, cartItem?.stock ?? stock)
+
+  const controlsDisabled =
+    isPending ||
+    isCartMutating ||
+    (isCustomer && (loadingCart || !cart || Boolean(cartError)))
+
+  const canAdd =
+    stock > 0 &&
+    (isGuest || isCustomer) &&
+    !controlsDisabled
+
+  const canIncrease =
+    !controlsDisabled &&
+    Boolean(cartItem?.isAvailable) &&
+    quantity < availableStock
   const discounted = effectivePriceMinor < priceMinor
   const discountPercent = discounted
     ? Math.round(((priceMinor - effectivePriceMinor) / priceMinor) * 100)
@@ -55,13 +97,13 @@ export function ProductCard({ product }: { product: ShopProduct }) {
       transition={{ duration: 0.18, ease: "easeOut" }}
       className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-shadow hover:shadow-md"
     >
-      <div className="relative h-48 overflow-hidden bg-white sm:h-52 lg:h-48">
+      <div className="relative h-48 overflow-hidden bg-[radial-gradient(ellipse_at_center,#FFFFFF_25%,#F3FAF6_60%,#E5F3EB_100%)] sm:h-52 lg:h-48">
         <Image
           unoptimized
           fill
           src={product.imageUrl}
           alt={product.name}
-          className="object-contain p-3 transition-transform duration-300 motion-safe:group-hover:scale-105"
+          className="object-contain p-3 mix-blend-multiply transition-transform duration-300 motion-safe:group-hover:scale-105"
         />
         {discounted && (
           <span className="absolute top-2 left-2 rounded bg-[#C6EF65] px-2 py-1 text-[11px] font-semibold text-[#16351F]">
@@ -105,32 +147,87 @@ export function ProductCard({ product }: { product: ShopProduct }) {
             href={`/products/${product._id}`}
             className={buttonVariants({
               variant: "outline",
-              className:
-                "h-9 bg-card text-xs motion-safe:transition-transform motion-safe:active:scale-[0.98]",
+              className: "h-9 text-xs",
             })}
           >
             View Details
           </Link>
-          <Button
-            type="button"
-            disabled={!canAdd}
-            onClick={() => void addToCart(product._id, 1, product.name)}
-            className={
-              stock > 0
-                ? "h-9 text-xs motion-safe:enabled:transition-transform motion-safe:enabled:active:scale-[0.98]"
-                : "h-9 bg-muted text-xs text-muted-foreground"
-            }
-          >
-            {stock <= 0 ? (
-              "Sold out"
-            ) : isAdding ? (
-              "Adding..."
-            ) : (
-              <>
-                <Plus className="size-3.5" /> Add
-              </>
-            )}
-          </Button>
+          {isCustomer && cartItem && quantity > 0 ? (
+            <div
+              role="group"
+              aria-label={`Cart quantity for ${product.name}`}
+              className="flex h-9 min-w-0 items-center justify-between rounded-lg border border-primary bg-primary text-primary-foreground"
+            >
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                disabled={controlsDisabled}
+                aria-label={`Decrease quantity of ${product.name}`}
+                className="h-full shrink-0 text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground dark:hover:bg-primary-foreground/10"
+                onClick={() => {
+                  if (
+                    quantity === 1 ||
+                    !cartItem.isAvailable ||
+                    availableStock <= 0
+                  ) {
+                    void removeCartItem(product._id)
+                  } else {
+                    void updateCartItem(
+                      product._id,
+                      Math.max(1, Math.min(quantity - 1, availableStock)),
+                    )
+                  }
+                }}
+              >
+                <Minus className="size-3.5" />
+              </Button>
+
+              <span
+                aria-live="polite"
+                className="min-w-0 text-xs font-semibold tabular-nums"
+              >
+                {quantity}
+              </span>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                disabled={!canIncrease}
+                aria-label={`Increase quantity of ${product.name}`}
+                className="h-full shrink-0 text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground dark:hover:bg-primary-foreground/10"
+                onClick={() =>
+                  void updateCartItem(product._id, quantity + 1)
+                }
+              >
+                <Plus className="size-3.5" />
+              </Button>
+            </div>
+          ) : (
+            <Button
+              type="button"
+              disabled={!canAdd}
+              onClick={() =>
+                void addToCart(product._id, 1, product.name)
+              }
+              className={
+                stock > 0
+                  ? "h-9 text-xs"
+                  : "h-9 bg-muted text-xs text-muted-foreground"
+              }
+            >
+              {stock <= 0 ? (
+                "Sold out"
+              ) : isAdding ? (
+                "Adding..."
+              ) : (
+                <>
+                  <Plus className="size-3.5" /> Add
+                </>
+              )}
+            </Button>
+          )}
         </div>
       </div>
     </motion.article>

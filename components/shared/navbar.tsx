@@ -30,8 +30,11 @@ export function Navbar({ cartCount }: NavbarProps) {
   function isActiveLink(href: string) {
     return currentPath === href || currentPath.startsWith(`${href}/`)
   }
-  const { data: session } = authClient.useSession()
+  const { data: session, isPending } = authClient.useSession()
   const sessionUser = session?.user
+
+  const showCart =
+    !isPending && (!sessionUser || sessionUser.role === "CUSTOMER")
 
   const navLinks = [
     { href: "/", label: "Home" },
@@ -71,7 +74,7 @@ export function Navbar({ cartCount }: NavbarProps) {
           {sessionUser && (
             <Link
               href={dashboardHref}
-              className="border-b-2 border-transparent py-2 text-sm font-semibold text-foreground transition-colors hover:text-secondary dark:hover:text-accent active:brightness-90 focus-visible:outline-2 focus-visible:outline-ring"
+              className="-mx-3 rounded-full px-3 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-[#CBE8D2] hover:text-secondary dark:hover:text-accent dark:hover:bg-muted active:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               Dashboard
             </Link>
@@ -79,6 +82,7 @@ export function Navbar({ cartCount }: NavbarProps) {
         </nav>
 
         <div className="flex items-center justify-self-end gap-2 sm:gap-3">
+        {showCart && (
           <Link
             href="/cart"
             aria-label={`Shopping cart, ${displayCartCount} items`}
@@ -90,6 +94,7 @@ export function Navbar({ cartCount }: NavbarProps) {
               {displayCartCount}
             </span>
           </Link>
+        )}
 
           <Userinfo variant="desktop" />
 
@@ -134,7 +139,7 @@ export function Navbar({ cartCount }: NavbarProps) {
                   <Link
                     href={dashboardHref}
                     onClick={() => setMobileOpen(false)}
-                    className="rounded-lg px-3.5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-muted active:bg-border focus-visible:outline-2 focus-visible:outline-ring"
+                    className="rounded-lg px-3.5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-[#CBE8D2] hover:text-secondary dark:hover:text-accent dark:hover:bg-muted active:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     Dashboard
                   </Link>

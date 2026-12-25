@@ -12,7 +12,7 @@ import {
 } from "lucide-react"
 import { motion, useReducedMotion } from "motion/react"
 
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -112,15 +112,11 @@ export function ShoppingCart() {
               Home
             </Link>
             <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
-            <Link href="/shop" className="hover:text-foreground">
-              Shop
-            </Link>
-            <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
-            <span className="font-medium text-foreground">Shopping Cart</span>
+            <span className="font-medium text-foreground">My Cart</span>
           </nav>
 
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-            Your Shopping Cart
+            My Cart
           </h1>
         </div>
       </div>
@@ -128,22 +124,29 @@ export function ShoppingCart() {
       {isPending || !user || (isCustomer && loadingCart && !cart && !cartError) ? (
         <CartSkeleton />
       ) : !isCustomer ? (
-        <div className="mx-auto w-full max-w-2xl px-4 py-12 sm:px-6">
-          <Alert variant="destructive">
-            <ShieldAlert className="size-4" aria-hidden="true" />
-            <AlertTitle>Customer access only</AlertTitle>
-            <AlertDescription className="mt-2 space-y-3">
-              <p>
-                Only customer accounts can view and manage a shopping cart.
-              </p>
-              <Link
-                href="/shop"
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                Back to Shop
-              </Link>
-            </AlertDescription>
-          </Alert>
+        <div className="mx-auto w-full max-w-xl px-4 py-14 text-center sm:px-6">
+          <Card className="p-6 sm:p-8">
+            <div className="mx-auto grid size-14 place-items-center rounded-2xl bg-primary/10 text-secondary dark:text-primary">
+              <ShieldAlert className="size-7" aria-hidden="true" />
+            </div>
+
+            <h2 className="mt-4 text-xl font-semibold text-foreground">
+              Customer access only
+            </h2>
+
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              Only customer accounts can view and manage a shopping cart.
+            </p>
+
+            <Link
+              href="/shop"
+              className={buttonVariants({
+                className: "mt-6 h-10 border border-transparent px-6",
+              })}
+            >
+              Back to Shop
+            </Link>
+          </Card>
         </div>
       ) : cartError && !cart ? (
         <div className="mx-auto w-full max-w-xl px-4 py-12 sm:px-6">
@@ -160,14 +163,16 @@ export function ShoppingCart() {
               <Button
                 type="button"
                 onClick={() => void refreshCart()}
-                className="gap-1.5"
+                className="gap-1.5 border border-transparent"
               >
                 <RefreshCw className="size-4" aria-hidden="true" />
                 Retry
               </Button>
               <Link
                 href="/shop"
-                className={buttonVariants({ variant: "outline" })}
+                className={buttonVariants({
+                  variant: "outline",
+                })}
               >
                 Continue Shopping
               </Link>
@@ -188,7 +193,9 @@ export function ShoppingCart() {
             </p>
             <Link
               href="/shop"
-              className={buttonVariants({ className: "mt-6 h-10 px-6" })}
+              className={buttonVariants({
+                className: "mt-6 h-10 border border-transparent px-6",
+              })}
             >
               Continue Shopping
             </Link>
