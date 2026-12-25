@@ -326,13 +326,13 @@ export function ProductDetails({ productId }: { productId: string }) {
           className="mt-6 grid grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]"
         >
           <div className="min-w-0">
-            <div className="relative aspect-square overflow-hidden rounded-2xl border border-border bg-white shadow-xs sm:aspect-4/3">
+            <div className="relative aspect-square overflow-hidden rounded-2xl border border-border bg-[radial-gradient(ellipse_at_center,#FFFFFF_15%,#F3FAF6_48%,#E5F3EB_78%,#D2EADB_100%)] shadow-xs sm:aspect-4/3">
               <Image
                 unoptimized
                 fill
                 src={activeImage}
                 alt={product.name}
-                className="object-contain p-4"
+                className="object-contain p-4 mix-blend-multiply"
               />
               {discounted && (
                 <span className="absolute top-3 left-3 rounded bg-[#C6EF65] px-2.5 py-1 text-xs font-semibold text-[#16351F]">

@@ -3,6 +3,12 @@ import type { NextConfig } from "next"
 const apiServer = process.env.API_SERVER_URL || "http://localhost:5000"
 
 const nextConfig: NextConfig = {
+  images: {
+    remotePatterns: [
+      { protocol: "https", hostname: "i.ibb.co" },
+      { protocol: "https", hostname: "i.ibb.co.com" },
+    ],
+  },
   experimental: {
     serverActions: {
       bodySizeLimit: "4.5mb",
