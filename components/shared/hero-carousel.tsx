@@ -163,9 +163,8 @@ export function HeroCarousel() {
                 src={slide.imageSrc}
                 alt={slide.imageAlt}
                 fill
-                priority={index === 0}
                 onLoad={index === 0 ? () => setFirstImageReady(true) : undefined}
-                loading="eager"
+                loading={index === 0 ? "eager" : "lazy"}
                 sizes="100vw"
                 className="object-cover object-[70%_center] sm:object-center"
               />
