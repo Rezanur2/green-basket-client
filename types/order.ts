@@ -1,0 +1,90 @@
+import type { CartWarning } from "@/types/cart"
+
+export type PaymentMethod = "COD" | "STRIPE"
+
+export type OrderStatus =
+  | "PENDING"
+  | "CONFIRMED"
+  | "PROCESSING"
+  | "READY_FOR_DELIVERY"
+  | "OUT_FOR_DELIVERY"
+  | "DELIVERED"
+  | "CANCELLED"
+
+export type OrderPaymentStatus =
+  | "UNPAID"
+  | "PAID"
+  | "FAILED"
+  | "REFUND_PENDING"
+  | "REFUNDED"
+  | "REFUND_FAILED"
+
+export type StockState = "RESERVED" | "DEDUCTED" | "FINALIZED" | "RESTORED"
+
+export interface DeliveryAddress {
+  name: string
+  phone: string
+  address: string
+}
+
+export interface OrderItemSnapshot {
+  productId: string
+  name: string
+  imageUrl: string
+  unit: string
+  qty: number
+  unitPriceMinor: number
+  discountPriceMinor: number | null
+  lineTotalMinor: number
+  cartItemAddedAt: string
+}
+
+export interface OrderRecord {
+  id: string
+  checkoutId: string
+  orderNumber: string
+  storeId: string
+  storeName: string
+  items: OrderItemSnapshot[]
+  delivery: DeliveryAddress
+  subtotalMinor: number
+  discountMinor: number
+  deliveryFeeMinor: number
+  totalMinor: number
+  currency: string
+  paymentMethod: PaymentMethod
+  paymentStatus: OrderPaymentStatus
+  orderStatus: OrderStatus
+  stockState: StockState
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CheckoutSummary {
+  subtotalMinor: number
+  discountMinor: number
+  deliveryFeeMinor: number
+  totalMinor: number
+}
+
+export interface CreateOrderPayload {
+  delivery: DeliveryAddress
+  paymentMethod: PaymentMethod
+  expectedTotalMinor: number
+  idempotencyKey: string
+}
+
+export interface CreateOrderResponseData {
+  checkoutId: string
+  orders: OrderRecord[]
+  totalMinor: number
+}
+
+export interface CreateOrderApiResponse {
+  success?: boolean
+  message?: string
+  code?: string
+  warnings?: CartWarning[]
+  summary?: CheckoutSummary
+  data?: CreateOrderResponseData
+}

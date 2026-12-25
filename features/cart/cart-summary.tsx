@@ -1,9 +1,7 @@
 "use client"
 
-import { useState } from "react"
 import Link from "next/link"
 import { ArrowRight, Truck } from "lucide-react"
-import { toast } from "sonner"
 
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
@@ -36,8 +34,6 @@ export function CartSummary({
   isCartMutating,
   cartError,
 }: CartSummaryProps) {
-  const [checkoutNoticeVisible, setCheckoutNoticeVisible] = useState(false)
-
   const storeCount = new Set(
     cart.items
       .filter((item) => item.storeId)
@@ -57,12 +53,6 @@ export function CartSummary({
     loadingCart ||
     isCartMutating ||
     Boolean(cartError)
-
-  function handleCheckoutClick() {
-    if (checkoutDisabled) return
-    setCheckoutNoticeVisible(true)
-    toast.info("Checkout will be available in the next update.")
-  }
 
   return (
     <Card className="lg:sticky lg:top-24">
@@ -127,25 +117,30 @@ export function CartSummary({
             Resolve unavailable or over-stock items before checkout.
           </p>
         )}
-
-        {checkoutNoticeVisible && !checkoutDisabled && (
-          <p className="text-xs text-muted-foreground">
-            Checkout is temporarily unavailable until the checkout flow is
-            enabled.
-          </p>
-        )}
       </CardContent>
 
       <CardFooter className="flex-col gap-2.5 border-t bg-transparent">
-        <Button
-          type="button"
-          disabled={checkoutDisabled}
-          onClick={handleCheckoutClick}
-          className="h-11 w-full gap-2 text-sm font-semibold"
-        >
-          Proceed to Checkout
-          <ArrowRight className="size-4" aria-hidden="true" />
-        </Button>
+        {checkoutDisabled ? (
+          <Button
+            type="button"
+            disabled
+            className="h-11 w-full gap-2 border border-transparent text-sm font-semibold"
+          >
+            Proceed to Checkout
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Button>
+        ) : (
+          <Link
+            href="/checkout"
+            className={buttonVariants({
+              className:
+                "h-11 w-full gap-2 border border-transparent text-sm font-semibold",
+            })}
+          >
+            Proceed to Checkout
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        )}
 
         <Link
           href="/shop"

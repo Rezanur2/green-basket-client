@@ -16,7 +16,7 @@ import {
 const CUSTOMER_LINKS: DashboardNavItem[] = [
   { href: "/dashboard/customer", label: "Overview", icon: LayoutDashboard, enabled: true },
   { href: "/cart", label: "My Cart", icon: ShoppingCart, enabled: true },
-  { href: "/dashboard/customer/checkout", label: "Checkout", icon: CreditCard, enabled: false },
+  { href: "/checkout", label: "Checkout", icon: CreditCard, enabled: true },
   { href: "/dashboard/customer/orders", label: "My Orders", icon: PackageCheck, enabled: false },
 ]
 
