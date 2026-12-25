@@ -24,7 +24,7 @@ interface NavbarProps {
 export function Navbar({ cartCount }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false)
   const currentPath = usePathname()
-  const { totalQty } = useCart()
+  const { totalQty, setDrawerOpen } = useCart()
   const displayCartCount = cartCount ?? totalQty
 
   function isActiveLink(href: string) {
@@ -33,8 +33,9 @@ export function Navbar({ cartCount }: NavbarProps) {
   const { data: session, isPending } = authClient.useSession()
   const sessionUser = session?.user
 
+  const isCustomer = sessionUser?.role === "CUSTOMER"
   const showCart =
-    !isPending && (!sessionUser || sessionUser.role === "CUSTOMER")
+    !isPending && (!sessionUser || isCustomer)
 
   const navLinks = [
     { href: "/", label: "Home" },
@@ -82,19 +83,33 @@ export function Navbar({ cartCount }: NavbarProps) {
         </nav>
 
         <div className="flex items-center justify-self-end gap-2 sm:gap-3">
-        {showCart && (
-          <Link
-            href="/cart"
-            aria-label={`Shopping cart, ${displayCartCount} items`}
-            className="inline-flex h-10 items-center gap-2 rounded-full px-2 text-sm font-semibold text-foreground transition-colors hover:bg-[#CBE8D2] hover:text-secondary dark:hover:text-accent dark:hover:bg-muted active:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <ShoppingCart className="h-4 w-4 text-secondary dark:text-accent" aria-hidden="true" />
-            <span className="hidden md:inline">Cart</span>
-            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground tabular-nums">
-              {displayCartCount}
-            </span>
-          </Link>
-        )}
+        {showCart &&
+          (isCustomer ? (
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label={`Shopping cart, ${displayCartCount} items`}
+              className="inline-flex h-10 items-center gap-2 rounded-full px-2 text-sm font-semibold text-foreground transition-colors hover:bg-[#CBE8D2] hover:text-secondary dark:hover:text-accent dark:hover:bg-muted active:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ShoppingCart className="h-4 w-4 text-secondary dark:text-accent" aria-hidden="true" />
+              <span className="hidden md:inline">Cart</span>
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground tabular-nums">
+                {displayCartCount}
+              </span>
+            </button>
+          ) : (
+            <Link
+              href="/cart"
+              aria-label={`Shopping cart, ${displayCartCount} items`}
+              className="inline-flex h-10 items-center gap-2 rounded-full px-2 text-sm font-semibold text-foreground transition-colors hover:bg-[#CBE8D2] hover:text-secondary dark:hover:text-accent dark:hover:bg-muted active:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ShoppingCart className="h-4 w-4 text-secondary dark:text-accent" aria-hidden="true" />
+              <span className="hidden md:inline">Cart</span>
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground tabular-nums">
+                {displayCartCount}
+              </span>
+            </Link>
+          ))}
 
           <Userinfo variant="desktop" />
 

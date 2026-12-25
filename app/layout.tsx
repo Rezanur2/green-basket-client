@@ -4,6 +4,7 @@ import { Geist, Geist_Mono, Playfair_Display } from "next/font/google"
 import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { Toaster } from "@/components/ui/sonner"
+import { CartDrawer } from "@/features/cart/cart-drawer"
 import { CartProvider } from "@/features/cart/cart-context"
 import { cn } from "@/lib/utils";
 
@@ -44,6 +45,7 @@ export default function RootLayout({
         <ThemeProvider>
           <CartProvider>
             {children}
+            <CartDrawer />
             <Toaster />
           </CartProvider>
         </ThemeProvider>

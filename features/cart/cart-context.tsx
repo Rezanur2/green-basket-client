@@ -23,6 +23,8 @@ interface CartContextValue {
   removingProductId: string | null
   isCartMutating: boolean
   cartError: string | null
+  isDrawerOpen: boolean
+  setDrawerOpen: (open: boolean) => void
   refreshCart: () => Promise<void>
   addToCart: (
     productId: string,
@@ -192,6 +194,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [removingProductId, setRemovingProductId] = useState<string | null>(null)
   const [isCartMutating, setIsCartMutating] = useState(false)
   const [cartError, setCartError] = useState<string | null>(null)
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false)
 
   const accountKeyRef = useRef<string | null>(accountKey)
   const accountGenerationRef = useRef(0)
@@ -207,6 +210,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setRemovingProductId(null)
     setIsCartMutating(false)
     setCartError(null)
+    setIsDrawerOpen(false)
+  }
+
+  function setDrawerOpen(open: boolean) {
+    if (!isCustomer) {
+      setIsDrawerOpen(false)
+      return
+    }
+    setIsDrawerOpen(open)
   }
 
   const activeCart = accountKey ? cart : null
@@ -348,6 +360,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       fallbackError: string
       successMessage: string
       nonCustomerMessage?: string
+      openDrawerOnSuccess?: boolean
       pendingIntent?: {
         productId: string
         qty: number
@@ -423,6 +436,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
         setCart(body.data)
         setCartError(null)
         toast.success(options.successMessage)
+        if (options.openDrawerOnSuccess) {
+          setIsDrawerOpen(true)
+        }
       } catch {
         if (
           requestAccountKey === accountKeyRef.current &&
@@ -446,6 +462,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const addToCart = useCallback(
     async (productId: string, qty: number, productName?: string) => {
+      const isNewCartLine =
+        !cart || !cart.items.some((item) => item.productId === productId)
+
       await runCartMutation({
         url: "/api/v1/cart/items",
         method: "POST",
@@ -457,10 +476,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
           ? `${productName} added to cart.`
           : "Item added to cart.",
         nonCustomerMessage: "Only customer accounts can add items to the cart.",
+        openDrawerOnSuccess: isNewCartLine,
         pendingIntent: { productId, qty, productName },
       })
     },
-    [runCartMutation],
+    [cart, runCartMutation],
   )
 
   useEffect(() => {
@@ -520,6 +540,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
         removingProductId,
         isCartMutating,
         cartError,
+        isDrawerOpen,
+        setDrawerOpen,
         refreshCart,
         addToCart,
         updateCartItem,
