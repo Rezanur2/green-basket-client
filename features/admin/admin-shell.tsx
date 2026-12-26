@@ -49,7 +49,7 @@ const ADMIN_NAV_LINKS: DashboardNavItem[] = [
     href: "/dashboard/admin/transactions",
     label: "Transactions",
     icon: CreditCard,
-    enabled: false,
+    enabled: true,
   },
 ]
 
