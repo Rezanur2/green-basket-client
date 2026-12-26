@@ -842,6 +842,20 @@ export function PaymentResultView({
   const isCodOrder = statusData.orders.every(
     (order) => order.paymentMethod === "COD"
   )
+  const allCodCancelled =
+    isCodOrder &&
+    statusData.orders.every((order) => order.orderStatus === "CANCELLED")
+  const allCodDelivered =
+    isCodOrder &&
+    statusData.orders.every((order) => order.orderStatus === "DELIVERED")
+  const hasMixedCodStatuses =
+    isCodOrder &&
+    statusData.orders.length > 1 &&
+    new Set(
+      statusData.orders.map(
+        (order) => `${order.orderStatus}:${order.paymentStatus}`
+      )
+    ).size > 1
   const isRefundState =
     statusData.paymentStatus === "REFUND_PENDING" ||
     statusData.paymentStatus === "REFUNDED" ||
@@ -866,14 +880,30 @@ export function PaymentResultView({
         }
         title={
           isCodOrder
-            ? "Cash on Delivery order recorded"
+            ? allCodCancelled
+              ? statusData.orders.length > 1
+                ? "Cash on Delivery orders cancelled"
+                : "Cash on Delivery order cancelled"
+              : allCodDelivered
+                ? "Cash on Delivery order delivered"
+                : hasMixedCodStatuses
+                  ? "Cash on Delivery orders updated"
+                  : "Cash on Delivery order recorded"
             : isRefundState
               ? "Refund status update"
               : "Current order status"
         }
         description={
           isCodOrder
-            ? "This order uses Cash on Delivery. Pay in cash when your groceries arrive."
+            ? allCodCancelled
+              ? statusData.orders.length > 1
+                ? "All Cash on Delivery orders in this checkout have been cancelled."
+                : "This Cash on Delivery order has been cancelled."
+              : allCodDelivered
+                ? "This Cash on Delivery order has been delivered."
+                : hasMixedCodStatuses
+                  ? "This checkout includes multiple stores with different order and payment statuses."
+                  : "This order uses Cash on Delivery. Pay in cash when your groceries arrive."
             : "The status below reflects the latest server-verified state of your checkout."
         }
         actions={
@@ -899,24 +929,44 @@ export function PaymentResultView({
         }
       >
         <div className="mt-6 space-y-2 rounded-xl border border-border bg-muted/40 p-4 text-sm">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-muted-foreground">Payment status</span>
-            <span className="font-medium text-foreground">
-              {statusData.paymentStatus}
-            </span>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-muted-foreground">Order status</span>
-            <span className="font-medium text-foreground">
-              {statusData.orderStatus}
-            </span>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-muted-foreground">Order reference</span>
-            <span className="font-mono text-xs font-semibold text-foreground">
-              #{primaryOrderNumber}
-            </span>
-          </div>
+          {isCodOrder && statusData.orders.length > 1 ? (
+            <div className="space-y-2 border-b border-border/60 pb-2">
+              {statusData.orders.map((order) => (
+                <div
+                  key={order.id}
+                  className="flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
+                  <span className="font-medium text-foreground">
+                    {order.storeName} · #{order.orderNumber}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {order.orderStatus} · {order.paymentStatus}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">Payment status</span>
+                <span className="font-medium text-foreground">
+                  {statusData.paymentStatus}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">Order status</span>
+                <span className="font-medium text-foreground">
+                  {statusData.orderStatus}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">Order reference</span>
+                <span className="font-mono text-xs font-semibold text-foreground">
+                  #{primaryOrderNumber}
+                </span>
+              </div>
+            </>
+          )}
           <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">Total</span>
             <span className="font-semibold text-foreground tabular-nums">
