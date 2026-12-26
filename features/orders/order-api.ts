@@ -28,6 +28,8 @@ export async function fetchMyOrders(params: {
   page: number
   limit: number
   status?: "" | OrderStatus
+  search?: string
+  signal?: AbortSignal
 }): Promise<{ orders: CustomerOrderListItem[]; meta: OrderListMeta }> {
   const query = new URLSearchParams({
     page: String(params.page),
@@ -36,10 +38,14 @@ export async function fetchMyOrders(params: {
   if (params.status) {
     query.set("status", params.status)
   }
+  if (params.search) {
+    query.set("search", params.search)
+  }
 
   const response = await fetch(`/api/v1/orders/me?${query.toString()}`, {
     credentials: "include",
     cache: "no-store",
+    signal: params.signal,
   })
   const body = await parseJsonResponse<CustomerOrderListItem[]>(
     response,
@@ -61,6 +67,8 @@ export async function fetchManagerOrders(params: {
   page: number
   limit: number
   status?: "" | OrderStatus
+  search?: string
+  signal?: AbortSignal
 }): Promise<{ orders: ManagerOrderListItem[]; meta: OrderListMeta }> {
   const query = new URLSearchParams({
     page: String(params.page),
@@ -69,10 +77,14 @@ export async function fetchManagerOrders(params: {
   if (params.status) {
     query.set("status", params.status)
   }
+  if (params.search) {
+    query.set("search", params.search)
+  }
 
   const response = await fetch(`/api/v1/manager/orders?${query.toString()}`, {
     credentials: "include",
     cache: "no-store",
+    signal: params.signal,
   })
   const body = await parseJsonResponse<ManagerOrderListItem[]>(
     response,

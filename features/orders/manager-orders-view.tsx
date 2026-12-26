@@ -100,14 +100,10 @@ export function ManagerOrdersView() {
   const storeName = assignedStore?.name
   const storeIsActive = assignedStore?.isActive
   const {
-    orders, meta, statusFilter, isLoading, error,
-    changeStatus, changePage, refreshOrders,
+    orders, meta, statusFilter, searchQuery, searchInput, setSearchInput,
+    isLoading, error, changeStatus, resetFilters, changePage, refreshOrders,
   } = useOrderList(fetchManagerOrders)
-  const [search, setSearch] = useState("")
-  const searchTerm = search.trim().toLowerCase()
-  const matchingOrders = orders.filter((order) =>
-    `#${order.orderNumber} ${order.customerName}`.toLowerCase().includes(searchTerm)
-  )
+  const hasActiveFilters = Boolean(statusFilter || searchQuery)
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null)
 
   const [pendingAction, setPendingAction] = useState<{
@@ -284,10 +280,10 @@ export function ManagerOrdersView() {
       </div>
 
       <OrderFilters
-        search={search}
-        onSearch={setSearch}
-        placeholder="Search this page by order ID or customer"
-        mobilePlaceholder="Search order ID or customer"
+        search={searchInput}
+        onSearch={setSearchInput}
+        placeholder="Search by order number or customer"
+        mobilePlaceholder="Search order number or customer"
         statusFilter={statusFilter}
         changeStatus={changeStatus}
       />
@@ -328,33 +324,28 @@ export function ManagerOrdersView() {
             aria-hidden="true"
           />
           <h2 className="mt-3 text-base font-semibold text-foreground">
-            {statusFilter
-              ? `No ${ORDER_STATUS_LABELS[statusFilter].toLowerCase()} orders`
-              : "No incoming orders yet"}
+            {searchQuery && statusFilter
+              ? "No matching orders"
+              : searchQuery
+                ? "No orders match your search"
+                : statusFilter
+                  ? `No ${ORDER_STATUS_LABELS[statusFilter].toLowerCase()} orders`
+                  : "No incoming orders yet"}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {statusFilter
-              ? "Clear the status filter to view all assigned store orders."
+            {hasActiveFilters
+              ? "Try adjusting your search or status filter to view assigned store orders."
               : "Orders placed for your store will appear here for fulfillment."}
           </p>
-          {statusFilter && (
-            <Button
-              variant="outline"
-              className="mt-4"
-              onClick={() => changeStatus("")}
-            >
-              Show all orders
+          {hasActiveFilters && (
+            <Button variant="outline" className="mt-4" onClick={resetFilters}>
+              Reset filters
             </Button>
           )}
         </div>
       ) : (
         <>
-          {matchingOrders.length === 0 && (
-            <p role="status" className="rounded-xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">
-              No matching orders on this page.
-            </p>
-          )}
-          <div hidden={!matchingOrders.length} className="hidden overflow-x-auto rounded-xl border border-border bg-card @5xl:block">
+          <div className="hidden overflow-x-auto rounded-xl border border-border bg-card @5xl:block">
             <table className="w-full text-left text-[13px]">
               <thead className="border-b border-border bg-muted/30 text-xs text-muted-foreground [&_th]:font-medium">
                 <tr>
@@ -369,7 +360,7 @@ export function ManagerOrdersView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {matchingOrders.map((order) => (
+                {orders.map((order) => (
                   <tr key={order.id} className="hover:bg-muted/20">
                     <td className="px-2 py-2.5 align-middle">
                       <OrderNumber orderNumber={order.orderNumber} />
@@ -419,7 +410,7 @@ export function ManagerOrdersView() {
           </div>
 
           <div className="grid gap-3 @2xl:grid-cols-2 @5xl:hidden">
-            {matchingOrders.map((order) => (
+            {orders.map((order) => (
               <div
                 key={order.id}
                 className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-xs"
@@ -460,7 +451,7 @@ export function ManagerOrdersView() {
 
           <div className="flex flex-col items-center justify-between gap-3 @sm:flex-row">
             <p className="text-xs text-muted-foreground">
-              Page {meta.page} of {meta.totalPages} · {searchTerm ? `Matches on this page: ${matchingOrders.length}` : `${meta.total} total`}
+              Page {meta.page} of {meta.totalPages} · {meta.total} total
             </p>
             <div className="flex items-center gap-2">
               <Button
