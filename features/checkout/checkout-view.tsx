@@ -25,18 +25,29 @@ import { Textarea } from "@/components/ui/textarea"
 import { useCart } from "@/features/cart/cart-context"
 import { CheckoutConfirmation } from "@/features/checkout/checkout-confirmation"
 import {
+  clearPendingCheckout,
+  clearPendingCheckoutIfMatches,
+  isSafeStripeCheckoutUrl,
+  isValidActiveCheckoutRef,
+  isValidPaymentStatusData,
+  readPendingCheckout,
+  savePendingCheckout,
+} from "@/features/checkout/checkout-storage"
+import {
   CheckoutSummaryCard,
   DELIVERY_FEE_PER_STORE_MINOR,
 } from "@/features/checkout/checkout-summary"
 import { authClient } from "@/lib/auth-client"
 import type { CartWarning } from "@/types/cart"
 import type {
+  ActiveCheckoutRef,
   CheckoutSummary,
   CreateOrderApiResponse,
   CreateOrderPayload,
   CreateOrderResponseData,
   DeliveryAddress,
   PaymentMethod,
+  PaymentStatusApiResponse,
 } from "@/types/order"
 
 const currency = new Intl.NumberFormat("en-BD", {
@@ -120,6 +131,99 @@ function CheckoutSkeleton() {
   )
 }
 
+interface RecoveryAlertProps {
+  title: string
+  message: string
+  activeCheckoutRef: ActiveCheckoutRef | null
+  pendingRetryPayload: CreateOrderPayload | null
+  isResuming: boolean
+  isSubmitting: boolean
+  onResume: () => void
+  onRetryOrder: () => void
+  onReloadCart?: () => void
+  showReturnToCart?: boolean
+}
+
+function RecoveryAlert({
+  title,
+  message,
+  activeCheckoutRef,
+  pendingRetryPayload,
+  isResuming,
+  isSubmitting,
+  onResume,
+  onRetryOrder,
+  onReloadCart,
+  showReturnToCart,
+}: RecoveryAlertProps) {
+  return (
+    <Alert variant="destructive">
+      <AlertCircle className="size-4" aria-hidden="true" />
+      <AlertTitle>{title}</AlertTitle>
+      <AlertDescription className="mt-2 space-y-3">
+        <p>{message}</p>
+        <div className="flex flex-wrap gap-2">
+          {activeCheckoutRef && (
+            <Button
+              type="button"
+              size="sm"
+              disabled={isResuming || isSubmitting}
+              onClick={onResume}
+            >
+              {isResuming ? "Checking..." : "Resume / Verify Payment"}
+            </Button>
+          )}
+          {pendingRetryPayload && (
+            <Button
+              type="button"
+              variant={activeCheckoutRef ? "outline" : "default"}
+              size="sm"
+              disabled={isSubmitting || isResuming}
+              onClick={onRetryOrder}
+            >
+              {isSubmitting ? "Checking..." : "Retry Order"}
+            </Button>
+          )}
+          {activeCheckoutRef && (
+            <Link
+              href={`/cancel?checkoutId=${encodeURIComponent(activeCheckoutRef.checkoutId)}`}
+              className={buttonVariants({
+                variant: "outline",
+                size: "sm",
+              })}
+            >
+              View Payment Status
+            </Link>
+          )}
+          {onReloadCart && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onReloadCart}
+              className="gap-1.5"
+            >
+              <RefreshCw className="size-3.5" aria-hidden="true" />
+              Reload Cart
+            </Button>
+          )}
+          {showReturnToCart && (
+            <Link
+              href="/cart"
+              className={buttonVariants({
+                variant: "outline",
+                size: "sm",
+              })}
+            >
+              Return to My Cart
+            </Link>
+          )}
+        </div>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
 export function CheckoutView() {
   const router = useRouter()
   const { data: session, isPending } = authClient.useSession()
@@ -149,12 +253,15 @@ export function CheckoutView() {
     Partial<Record<keyof DeliveryAddress, boolean>>
   >({})
   const [showErrors, setShowErrors] = useState(false)
-  const [paymentMethod] = useState<PaymentMethod>("COD")
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("COD")
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isResuming, setIsResuming] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [activeCheckoutError, setActiveCheckoutError] = useState<string | null>(
     null
   )
+  const [activeCheckoutRef, setActiveCheckoutRef] =
+    useState<ActiveCheckoutRef | null>(null)
   const [stockWarnings, setStockWarnings] = useState<CartWarning[]>([])
   const [totalChangeSummary, setTotalChangeSummary] =
     useState<CheckoutSummary | null>(null)
@@ -166,6 +273,7 @@ export function CheckoutView() {
   const accountKeyRef = useRef<string | null>(accountKey)
   const accountGenerationRef = useRef(0)
   const submittingRef = useRef(false)
+  const reconcilingRef = useRef(false)
   const revalidatedRef = useRef(false)
 
   if (accountKey !== prevAccountKey) {
@@ -175,9 +283,12 @@ export function CheckoutView() {
     setAddress("")
     setTouched({})
     setShowErrors(false)
+    setPaymentMethod("COD")
     setIsSubmitting(false)
+    setIsResuming(false)
     setSubmitError(null)
     setActiveCheckoutError(null)
+    setActiveCheckoutRef(null)
     setStockWarnings([])
     setTotalChangeSummary(null)
     setPendingRetryPayload(null)
@@ -191,7 +302,32 @@ export function CheckoutView() {
     if (accountChanged) {
       accountGenerationRef.current += 1
       submittingRef.current = false
+      reconcilingRef.current = false
       revalidatedRef.current = false
+    }
+
+    if (!accountKey) return
+    let ignore = false
+
+    void Promise.resolve().then(() => {
+      if (ignore) return
+      const stored = readPendingCheckout(accountKey)
+      if (!stored) return
+
+      if (stored.payload) {
+        setPendingRetryPayload(stored.payload)
+        setName(stored.payload.delivery.name)
+        setPhone(stored.payload.delivery.phone)
+        setAddress(stored.payload.delivery.address)
+        setPaymentMethod(stored.payload.paymentMethod)
+      }
+      if (stored.activeCheckout) {
+        setActiveCheckoutRef(stored.activeCheckout)
+      }
+    })
+
+    return () => {
+      ignore = true
     }
   }, [accountKey])
 
@@ -233,7 +369,12 @@ export function CheckoutView() {
     (cart?.items.some((item) => !item.isAvailable || item.qty > item.stock) ??
       false)
 
-  const isCheckoutLocked = isSubmitting || Boolean(pendingRetryPayload)
+  const isCheckoutLocked =
+    isSubmitting ||
+    isResuming ||
+    Boolean(pendingRetryPayload) ||
+    Boolean(activeCheckoutRef) ||
+    Boolean(activeCheckoutError)
 
   const submitDisabled =
     !cart ||
@@ -241,11 +382,10 @@ export function CheckoutView() {
     hasFieldErrors ||
     hasStockOrAvailabilityIssues ||
     Boolean(totalChangeSummary) ||
-    Boolean(pendingRetryPayload) ||
+    isCheckoutLocked ||
     loadingCart ||
     isCartMutating ||
-    Boolean(cartError) ||
-    isSubmitting
+    Boolean(cartError)
 
   const confirmTotalDisabled =
     !totalChangeSummary ||
@@ -263,7 +403,7 @@ export function CheckoutView() {
     expectedTotal: number,
     retryPayload: CreateOrderPayload | null
   ) {
-    if (submittingRef.current || !accountKey) return
+    if (submittingRef.current || reconcilingRef.current || !accountKey) return
     if (!retryPayload && (!cart || cart.items.length === 0)) return
 
     let payload: CreateOrderPayload
@@ -293,8 +433,13 @@ export function CheckoutView() {
 
     const requestAccountKey = accountKey
     const requestGeneration = accountGenerationRef.current
+    let redirectingToStripe = false
 
     setPendingRetryPayload(payload)
+    savePendingCheckout(requestAccountKey, {
+      payload,
+      activeCheckout: activeCheckoutRef,
+    })
     submittingRef.current = true
     setIsSubmitting(true)
     setSubmitError(null)
@@ -327,7 +472,6 @@ export function CheckoutView() {
       }
 
       if (response.status === 401) {
-        setPendingRetryPayload(null)
         router.replace(`/login?next=${encodeURIComponent("/checkout")}`)
         return
       }
@@ -336,6 +480,7 @@ export function CheckoutView() {
         setPendingRetryPayload(null)
 
         if (body.code === "TOTAL_CHANGED" && body.summary) {
+          clearPendingCheckout(requestAccountKey)
           setTotalChangeSummary(body.summary)
           setStockWarnings([])
           toast.warning(
@@ -346,6 +491,7 @@ export function CheckoutView() {
         }
 
         if (body.code === "INSUFFICIENT_STOCK") {
+          clearPendingCheckout(requestAccountKey)
           setStockWarnings(Array.isArray(body.warnings) ? body.warnings : [])
           setTotalChangeSummary(null)
           toast.error(
@@ -355,14 +501,30 @@ export function CheckoutView() {
           return
         }
 
-        if (body.code === "ACTIVE_CHECKOUT_EXISTS") {
+        if (
+          body.code === "ACTIVE_CHECKOUT_EXISTS" ||
+          body.code === "STRIPE_SESSION_EXPIRED"
+        ) {
+          const recoveryRef = isValidActiveCheckoutRef(body.activeCheckout)
+            ? body.activeCheckout
+            : null
+          if (recoveryRef) {
+            setActiveCheckoutRef(recoveryRef)
+            savePendingCheckout(requestAccountKey, {
+              payload: null,
+              activeCheckout: recoveryRef,
+            })
+          } else {
+            clearPendingCheckout(requestAccountKey)
+          }
           setActiveCheckoutError(
             body.message ||
-              "You already have an active unpaid checkout. Please complete or cancel it before placing a new order."
+              "You already have an active unpaid checkout. Please resume or verify it before placing a new order."
           )
           return
         }
 
+        clearPendingCheckout(requestAccountKey)
         setSubmitError(
           body.message ||
             "Unable to complete checkout. Please review your cart."
@@ -372,6 +534,16 @@ export function CheckoutView() {
       }
 
       if (response.status >= 500) {
+        const recoveryRef = isValidActiveCheckoutRef(body.activeCheckout)
+          ? body.activeCheckout
+          : activeCheckoutRef
+        if (recoveryRef) {
+          setActiveCheckoutRef(recoveryRef)
+          savePendingCheckout(requestAccountKey, {
+            payload,
+            activeCheckout: recoveryRef,
+          })
+        }
         setSubmitError(
           body.message ||
             "We could not confirm your order. Use Retry Order to safely resubmit with the same reference."
@@ -381,6 +553,7 @@ export function CheckoutView() {
 
       if (!response.ok) {
         setPendingRetryPayload(null)
+        clearPendingCheckout(requestAccountKey)
         setSubmitError(body.message || "Unable to place your order.")
         return
       }
@@ -388,7 +561,8 @@ export function CheckoutView() {
       const validOrderData =
         body.data &&
         typeof body.data.checkoutId === "string" &&
-        Array.isArray(body.data.orders)
+        Array.isArray(body.data.orders) &&
+        body.data.orders.length > 0
           ? body.data
           : null
 
@@ -399,7 +573,56 @@ export function CheckoutView() {
         return
       }
 
+      if (payload.paymentMethod === "STRIPE") {
+        const firstOrder = validOrderData.orders[0]
+        const orderRef: ActiveCheckoutRef = {
+          checkoutId: validOrderData.checkoutId,
+          orderId: firstOrder.id,
+        }
+
+        const alreadyPaid = validOrderData.orders.every(
+          (order) =>
+            order.paymentStatus === "PAID" && order.stockState === "FINALIZED"
+        )
+
+        if (alreadyPaid) {
+          setPendingRetryPayload(null)
+          setActiveCheckoutRef(null)
+          clearPendingCheckoutIfMatches(
+            requestAccountKey,
+            validOrderData.checkoutId
+          )
+          await refreshCart()
+          router.push(
+            `/success?checkoutId=${encodeURIComponent(validOrderData.checkoutId)}`
+          )
+          return
+        }
+
+        if (isSafeStripeCheckoutUrl(validOrderData.checkoutUrl)) {
+          redirectingToStripe = true
+          savePendingCheckout(requestAccountKey, {
+            payload,
+            activeCheckout: orderRef,
+          })
+          window.location.assign(validOrderData.checkoutUrl)
+          return
+        }
+
+        setActiveCheckoutRef(orderRef)
+        savePendingCheckout(requestAccountKey, {
+          payload,
+          activeCheckout: orderRef,
+        })
+        setSubmitError(
+          "Stripe Checkout link was not returned. Use Reconcile Payment or Retry Order to recover safely."
+        )
+        return
+      }
+
       setPendingRetryPayload(null)
+      setActiveCheckoutRef(null)
+      clearPendingCheckout(requestAccountKey)
       setTotalChangeSummary(null)
       setStockWarnings([])
       setPlacedCheckout(validOrderData)
@@ -416,11 +639,128 @@ export function CheckoutView() {
       }
     } finally {
       if (
+        !redirectingToStripe &&
         requestAccountKey === accountKeyRef.current &&
         requestGeneration === accountGenerationRef.current
       ) {
         submittingRef.current = false
         setIsSubmitting(false)
+      }
+    }
+  }
+
+  async function handleResumeActiveCheckout() {
+    if (
+      !activeCheckoutRef ||
+      !accountKey ||
+      reconcilingRef.current ||
+      submittingRef.current
+    ) {
+      return
+    }
+
+    const requestAccountKey = accountKey
+    const requestGeneration = accountGenerationRef.current
+    const targetCheckoutId = activeCheckoutRef.checkoutId
+    reconcilingRef.current = true
+    setIsResuming(true)
+    setSubmitError(null)
+
+    try {
+      const response = await fetch(
+        `/api/v1/orders/${encodeURIComponent(activeCheckoutRef.orderId)}/reconcile`,
+        {
+          method: "POST",
+          credentials: "include",
+        }
+      )
+
+      if (
+        requestAccountKey !== accountKeyRef.current ||
+        requestGeneration !== accountGenerationRef.current
+      ) {
+        return
+      }
+
+      if (response.status === 401) {
+        router.replace(`/login?next=${encodeURIComponent("/checkout")}`)
+        return
+      }
+
+      const body = (await response
+        .json()
+        .catch(() => ({}))) as PaymentStatusApiResponse
+
+      const validData = isValidPaymentStatusData(body.data) ? body.data : null
+
+      if (!response.ok || !validData) {
+        setSubmitError(
+          body.message || "Unable to verify your active checkout right now."
+        )
+        return
+      }
+
+      if (
+        validData.paymentStatus === "PAID" &&
+        validData.stockState === "FINALIZED"
+      ) {
+        setPendingRetryPayload(null)
+        setActiveCheckoutRef(null)
+        setActiveCheckoutError(null)
+        clearPendingCheckoutIfMatches(requestAccountKey, targetCheckoutId)
+        await refreshCart()
+        router.push(
+          `/success?checkoutId=${encodeURIComponent(validData.checkoutId)}`
+        )
+        return
+      }
+
+      if (isSafeStripeCheckoutUrl(validData.checkoutUrl)) {
+        window.location.assign(validData.checkoutUrl)
+        return
+      }
+
+      if (
+        validData.stockState === "RESTORED" ||
+        validData.orderStatus === "CANCELLED"
+      ) {
+        setPendingRetryPayload(null)
+        setActiveCheckoutRef(null)
+        setActiveCheckoutError(null)
+        clearPendingCheckoutIfMatches(requestAccountKey, targetCheckoutId)
+        toast.info(
+          "Your previous unpaid checkout expired. Your cart is ready for a new order."
+        )
+        await refreshCart()
+        return
+      }
+
+      if (validData.recoveryRequired) {
+        setSubmitError(
+          "Your previous checkout still requires recovery. Wait a moment and try reconciling again."
+        )
+        return
+      }
+
+      setSubmitError(
+        "Unable to resume Stripe Checkout right now. Please try again."
+      )
+    } catch {
+      if (
+        requestAccountKey === accountKeyRef.current &&
+        requestGeneration === accountGenerationRef.current
+      ) {
+        setSubmitError(
+          "Connection interrupted while verifying your active checkout."
+        )
+      }
+    } finally {
+      if (
+        requestAccountKey === accountKeyRef.current &&
+        requestGeneration === accountGenerationRef.current
+      ) {
+        reconcilingRef.current = false
+        setIsResuming(false)
       }
     }
   }
@@ -554,6 +894,29 @@ export function CheckoutView() {
             </Link>
           </Card>
         </div>
+      ) : (pendingRetryPayload || activeCheckoutRef || activeCheckoutError) &&
+        (!cart || cart.items.length === 0 || Boolean(cartError)) ? (
+        <div className="mx-auto w-full max-w-2xl px-4 py-12 sm:px-6">
+          <RecoveryAlert
+            title={
+              activeCheckoutRef || activeCheckoutError
+                ? "Active checkout requires attention"
+                : "Confirm your order status"
+            }
+            message={
+              submitError ||
+              activeCheckoutError ||
+              "Your previous checkout attempt could not be confirmed. Use the actions below to resume or verify it safely without creating a duplicate order."
+            }
+            activeCheckoutRef={activeCheckoutRef}
+            pendingRetryPayload={pendingRetryPayload}
+            isResuming={isResuming}
+            isSubmitting={isSubmitting}
+            onResume={() => void handleResumeActiveCheckout()}
+            onRetryOrder={handleRetryPendingOrder}
+            onReloadCart={cartError ? () => void refreshCart() : undefined}
+          />
+        </div>
       ) : cartError && !cart ? (
         <div className="mx-auto w-full max-w-2xl px-4 py-12 sm:px-6">
           <Alert variant="destructive">
@@ -570,27 +933,6 @@ export function CheckoutView() {
               >
                 <RefreshCw className="size-3.5" aria-hidden="true" />
                 Retry
-              </Button>
-            </AlertDescription>
-          </Alert>
-        </div>
-      ) : pendingRetryPayload && (!cart || cart.items.length === 0) ? (
-        <div className="mx-auto w-full max-w-2xl px-4 py-12 sm:px-6">
-          <Alert variant="destructive">
-            <AlertCircle className="size-4" aria-hidden="true" />
-            <AlertTitle>Confirm your order status</AlertTitle>
-            <AlertDescription className="mt-2 space-y-3">
-              <p>
-                {submitError ||
-                  "Your previous order attempt could not be confirmed. Retry with the same reference to check or complete it safely."}
-              </p>
-              <Button
-                type="button"
-                size="sm"
-                disabled={isSubmitting}
-                onClick={handleRetryPendingOrder}
-              >
-                {isSubmitting ? "Checking..." : "Retry Order"}
               </Button>
             </AlertDescription>
           </Alert>
@@ -620,23 +962,22 @@ export function CheckoutView() {
         <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
             <div className="space-y-6">
-              {activeCheckoutError && (
-                <Alert variant="destructive">
-                  <AlertCircle className="size-4" aria-hidden="true" />
-                  <AlertTitle>Active checkout in progress</AlertTitle>
-                  <AlertDescription className="mt-1 space-y-2">
-                    <p>{activeCheckoutError}</p>
-                    <Link
-                      href="/cart"
-                      className={buttonVariants({
-                        variant: "outline",
-                        size: "sm",
-                      })}
-                    >
-                      Return to Cart
-                    </Link>
-                  </AlertDescription>
-                </Alert>
+              {(activeCheckoutError || activeCheckoutRef) && (
+                <RecoveryAlert
+                  title="Active checkout in progress"
+                  message={
+                    submitError ||
+                    activeCheckoutError ||
+                    "You already have an unpaid Stripe checkout in progress. Resume or verify it before starting a new order."
+                  }
+                  activeCheckoutRef={activeCheckoutRef}
+                  pendingRetryPayload={pendingRetryPayload}
+                  isResuming={isResuming}
+                  isSubmitting={isSubmitting}
+                  onResume={() => void handleResumeActiveCheckout()}
+                  onRetryOrder={handleRetryPendingOrder}
+                  showReturnToCart
+                />
               )}
 
               {totalChangeSummary && (
@@ -678,18 +1019,26 @@ export function CheckoutView() {
                 </Alert>
               )}
 
-              {submitError && (
+              {!(activeCheckoutError || activeCheckoutRef) &&
+                (submitError || (pendingRetryPayload && !isSubmitting)) && (
                 <Alert variant="destructive">
                   <AlertCircle className="size-4" aria-hidden="true" />
-                  <AlertTitle>Order submission failed</AlertTitle>
+                  <AlertTitle>
+                    {submitError
+                      ? "Order submission failed"
+                      : "Previous order requires verification"}
+                  </AlertTitle>
                   <AlertDescription className="mt-1 space-y-2">
-                    <p>{submitError}</p>
+                    <p>
+                      {submitError ||
+                        "Your previous order attempt requires verification. Use Retry Order to safely check or complete it with the same reference."}
+                    </p>
                     {pendingRetryPayload && (
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        disabled={isSubmitting}
+                        disabled={isSubmitting || isResuming}
                         onClick={handleRetryPendingOrder}
                       >
                         {isSubmitting ? "Retrying..." : "Retry Order"}
@@ -823,41 +1172,65 @@ export function CheckoutView() {
                 </CardHeader>
 
                 <CardContent className="grid gap-3 pt-5 sm:grid-cols-2">
-                  <div className="flex items-start gap-3 rounded-xl border-2 border-primary bg-primary/5 p-4">
-                    <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border-2 border-primary">
-                      <span className="size-2 rounded-full bg-primary" />
-                    </span>
-                    <div className="space-y-1">
-                      <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                        <Banknote
-                          className="size-4 text-primary"
-                          aria-hidden="true"
-                        />
-                        Cash on Delivery
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Pay in cash when your groceries arrive at the door.
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled
-                    aria-disabled="true"
-                    className="flex cursor-not-allowed items-start gap-3 rounded-xl border border-border bg-muted/40 p-4 text-left opacity-60"
-                  >
-                    <span className="mt-0.5 size-4 shrink-0 rounded-full border border-muted-foreground/40" />
-                    <div className="space-y-1">
-                      <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                        <CreditCard className="size-4" aria-hidden="true" />
-                        Stripe
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Online card payments will be enabled in the next update.
-                      </p>
-                    </div>
-                  </button>
+                  {(
+                    [
+                      {
+                        value: "COD" as const,
+                        label: "Cash on Delivery",
+                        description:
+                          "Pay in cash when your groceries arrive at the door.",
+                        icon: Banknote,
+                      },
+                      {
+                        value: "STRIPE" as const,
+                        label: "Stripe (Card)",
+                        description:
+                          "Pay securely online via Stripe hosted Checkout (BDT).",
+                        icon: CreditCard,
+                      },
+                    ] as const
+                  ).map((option) => {
+                    const selected = paymentMethod === option.value
+                    const Icon = option.icon
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        disabled={isCheckoutLocked}
+                        aria-pressed={selected}
+                        onClick={() => setPaymentMethod(option.value)}
+                        className={`flex items-start gap-3 rounded-xl border-2 p-4 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 ${
+                          selected
+                            ? "border-primary bg-primary/5"
+                            : "border-border bg-card hover:border-primary/50"
+                        }`}
+                      >
+                        <span
+                          className={`mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border-2 ${
+                            selected
+                              ? "border-primary"
+                              : "border-muted-foreground/40"
+                          }`}
+                        >
+                          {selected && (
+                            <span className="size-2 rounded-full bg-primary" />
+                          )}
+                        </span>
+                        <div className="space-y-1">
+                          <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                            <Icon
+                              className="size-4 text-primary"
+                              aria-hidden="true"
+                            />
+                            {option.label}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {option.description}
+                          </p>
+                        </div>
+                      </button>
+                    )
+                  })}
                 </CardContent>
               </Card>
 

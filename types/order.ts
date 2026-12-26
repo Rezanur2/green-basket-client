@@ -21,6 +21,17 @@ export type OrderPaymentStatus =
 
 export type StockState = "RESERVED" | "DEDUCTED" | "FINALIZED" | "RESTORED"
 
+export type StripeCreationState =
+  | "CREATING"
+  | "CREATED"
+  | "FAILED"
+  | "RECOVERY_REQUIRED"
+
+export interface ActiveCheckoutRef {
+  checkoutId: string
+  orderId: string
+}
+
 export interface DeliveryAddress {
   name: string
   phone: string
@@ -56,6 +67,9 @@ export interface OrderRecord {
   paymentStatus: OrderPaymentStatus
   orderStatus: OrderStatus
   stockState: StockState
+  reservationExpiresAt?: string | null
+  stripeSessionId?: string | null
+  stripeCreationState?: StripeCreationState | null
   createdAt: string
   updatedAt: string
 }
@@ -78,6 +92,8 @@ export interface CreateOrderResponseData {
   checkoutId: string
   orders: OrderRecord[]
   totalMinor: number
+  checkoutUrl?: string
+  recoveryRequired?: boolean
 }
 
 export interface CreateOrderApiResponse {
@@ -86,5 +102,27 @@ export interface CreateOrderApiResponse {
   code?: string
   warnings?: CartWarning[]
   summary?: CheckoutSummary
+  activeCheckout?: ActiveCheckoutRef
   data?: CreateOrderResponseData
+}
+
+export interface PaymentStatusData {
+  checkoutId: string
+  orders: OrderRecord[]
+  orderStatus: OrderStatus
+  paymentStatus: OrderPaymentStatus
+  stockState: StockState
+  stripeSessionId: string | null
+  stripeCreationState: StripeCreationState | null
+  transactionId: string | null
+  paidAt: string | null
+  checkoutUrl?: string
+  recoveryRequired?: boolean
+}
+
+export interface PaymentStatusApiResponse {
+  success?: boolean
+  message?: string
+  code?: string
+  data?: PaymentStatusData
 }

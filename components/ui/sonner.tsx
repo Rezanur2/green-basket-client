@@ -19,7 +19,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       theme={theme as ToasterProps["theme"]}
       richColors
       closeButton
-      position="bottom-right"
+      position="top-right"
+      duration={2000}
       className="toaster group"
       icons={{
         success: (

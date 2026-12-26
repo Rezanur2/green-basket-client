@@ -20,8 +20,8 @@ interface CheckoutConfirmationProps {
 export function CheckoutConfirmation({ checkout }: CheckoutConfirmationProps) {
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
-      <Card className="border-primary/30">
-        <CardHeader className="border-b bg-[#E8F4E7]/60 dark:bg-muted/40">
+      <Card className="gap-0 border-primary/30 pt-0">
+        <CardHeader className="border-b bg-[#E8F4E7]/60 pt-5 dark:bg-muted/40">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
               <div className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground">
@@ -120,13 +120,23 @@ export function CheckoutConfirmation({ checkout }: CheckoutConfirmationProps) {
             </span>
           </div>
 
-          <div className="flex flex-wrap gap-3 pt-2">
-            <Link href="/shop" className={buttonVariants({ size: "lg" })}>
+          <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <Link
+              href="/shop"
+              className={buttonVariants({
+                size: "lg",
+                className: "w-full sm:w-auto h-10 px-6",
+              })}
+            >
               Continue Shopping
             </Link>
             <Link
               href="/dashboard/customer"
-              className={buttonVariants({ variant: "outline", size: "lg" })}
+              className={buttonVariants({
+                variant: "outline",
+                size: "lg",
+                className: "w-full sm:w-auto h-10 px-6",
+              })}
             >
               Go to Dashboard
             </Link>
