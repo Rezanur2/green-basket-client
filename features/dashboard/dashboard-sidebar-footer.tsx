@@ -7,10 +7,14 @@ import { ArrowLeft, LogOut, UserCircle } from "lucide-react"
 import { signOutUser } from "@/components/shared/Userinfo"
 
 interface DashboardSidebarFooterProps {
+  profileHref: string
+  isProfile: boolean
   onNavigate?: () => void
 }
 
 export function DashboardSidebarFooter({
+  profileHref,
+  isProfile,
   onNavigate,
 }: DashboardSidebarFooterProps) {
   const router = useRouter()
@@ -22,19 +26,20 @@ export function DashboardSidebarFooter({
 
   return (
     <div className="mt-auto flex shrink-0 flex-col gap-1 border-t border-[#D1E5D2] pt-3 dark:border-[#1E3B29]">
-      <span
-        aria-disabled="true"
-        title="My Profile (coming soon)"
-        className="flex cursor-not-allowed items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm font-medium text-[#536753] dark:text-muted-foreground"
+      <Link
+        href={profileHref}
+        title="My Profile"
+        aria-current={isProfile ? "page" : undefined}
+        onClick={onNavigate}
+        className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${
+          isProfile
+            ? "bg-secondary font-semibold text-white shadow-xs"
+            : "font-medium text-[#16351F] hover:bg-[#D6ECD8] dark:text-[#E2F0E5] dark:hover:bg-[#1A3525]"
+        }`}
       >
-        <span className="flex items-center gap-3">
-          <UserCircle className="size-4 shrink-0" aria-hidden="true" />
-          <span data-sidebar-label>My Profile</span>
-        </span>
-        <span data-sidebar-label className="shrink-0 rounded-md bg-black/5 px-1.5 py-0.5 text-[11px] font-medium dark:bg-white/10">
-          Soon
-        </span>
-      </span>
+        <UserCircle className={`size-4 shrink-0 ${isProfile ? "text-accent" : "text-[#3F634A] dark:text-[#9FC2AA]"}`} aria-hidden="true" />
+        <span data-sidebar-label>My Profile</span>
+      </Link>
 
       <Link
         href="/" title="Back to Store"

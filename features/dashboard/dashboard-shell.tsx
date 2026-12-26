@@ -224,6 +224,11 @@ function StatusGateCard({
 
 export interface LiveUserProfile {
   id: string
+  name: string
+  email: string
+  image: string | null
+  phone: string
+  address: string
   role: string
   managerStatus: string | null
   assignedStoreId: string | null
@@ -236,6 +241,10 @@ export interface LiveUserProfile {
 }
 
 export const AssignedStoreContext = createContext<LiveUserProfile["assignedStore"]>(null)
+export const ProfileContext = createContext<{
+  profile: LiveUserProfile
+  onSaved: (profile: LiveUserProfile) => void
+} | null>(null)
 
 function subscribeWideScreen(callback: () => void) {
   const media = window.matchMedia("(min-width: 1536px)")
@@ -441,6 +450,8 @@ export function DashboardShell({
   }
 
   let blockedContent: ReactNode = null
+  const profileHref = `${homeHref}/profile`
+  const isProfile = pathname === profileHref
   let storeLockReason: string | undefined
   let allowExistingOrderFulfillment = false
 
@@ -459,16 +470,19 @@ export function DashboardShell({
         />
       )
     } else if (managerStatus !== "ACTIVE") {
-      blockedContent = (
-        <StatusGateCard
-          icon={Clock}
-          title="Approval Pending"
-          description="Your Store Manager account is awaiting administrator approval. Once approved and assigned to a store, your tools will unlock."
-        />
-      )
+      storeLockReason = "Unavailable until your account is approved"
+      if (!isProfile || managerStatus !== "PENDING") {
+        blockedContent = (
+          <StatusGateCard
+            icon={Clock}
+            title="Approval Pending"
+            description="Your Store Manager account is awaiting administrator approval. Once approved and assigned to a store, your tools will unlock."
+          />
+        )
+      }
     } else if (!assignedStoreId || !assignedStore) {
       storeLockReason = "Unavailable until a store is assigned"
-      if (pathname !== `${homeHref}/profile`) {
+      if (!isProfile) {
         blockedContent = (
           <StatusGateCard
             icon={Store}
@@ -481,7 +495,7 @@ export function DashboardShell({
     } else if (!assignedStore.isActive) {
       allowExistingOrderFulfillment = true
       storeLockReason = "Unavailable while your assigned store is inactive"
-      if (!isManagerOrdersPath(pathname)) {
+      if (!isProfile && !isManagerOrdersPath(pathname)) {
         blockedContent = (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-5 py-4 shadow-xs">
@@ -553,6 +567,8 @@ export function DashboardShell({
                   </div>
 
                   <DashboardSidebarFooter
+                    profileHref={profileHref}
+                    isProfile={isProfile}
                     onNavigate={() => setMobileOpen(false)}
                   />
                 </SheetContent>
@@ -618,14 +634,16 @@ export function DashboardShell({
                 allowExistingOrderFulfillment={allowExistingOrderFulfillment}
               />
             </div>
-            <DashboardSidebarFooter />
+            <DashboardSidebarFooter profileHref={profileHref} isProfile={isProfile} />
           </aside>
         )}
 
         <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
           {blockedContent ?? (
             <AssignedStoreContext.Provider value={activeProfile.assignedStore}>
-              {children}
+              <ProfileContext.Provider value={{ profile: activeProfile, onSaved: setLiveProfile }}>
+                {children}
+              </ProfileContext.Provider>
             </AssignedStoreContext.Provider>
           )}
         </main>
