@@ -2,7 +2,15 @@
 
 import { useEffect, useRef, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { AlertCircle, PackageOpen, RefreshCw, Search, Tag } from "lucide-react"
+import {
+  AlertCircle,
+  ChevronLeft,
+  ChevronRight,
+  PackageOpen,
+  RefreshCw,
+  Search,
+  Tag,
+} from "lucide-react"
 import {
   ProductCard,
   ProductCardSkeleton,
@@ -20,6 +28,7 @@ import {
 import { ProductFilters } from "./product-filters"
 import {
   PRICE_RANGES,
+  SHOP_PAGE_LIMIT,
   SORT_OPTIONS,
   buildShopUrl,
   readShopSearchParams,
@@ -29,7 +38,10 @@ interface ProductsResponse {
   success?: boolean
   data?: ShopProduct[]
   meta?: {
+    page?: number
+    limit?: number
     total?: number
+    totalPages?: number
     offerCount?: number
   }
 }
@@ -46,13 +58,17 @@ export function ShopCatalog() {
     categoryId,
     storeId,
     priceRange,
+    minPriceMinor,
+    maxPriceMinor,
     inStockOnly,
     onSaleOnly,
     sort,
+    page,
   } = readShopSearchParams(searchParams)
 
   const [products, setProducts] = useState<ShopProduct[]>([])
   const [total, setTotal] = useState<number | null>(null)
+  const [totalPages, setTotalPages] = useState(1)
   const [offerCount, setOfferCount] = useState(0)
   const hasLoaded = total !== null
   const [loading, setLoading] = useState(true)
@@ -79,19 +95,39 @@ export function ShopCatalog() {
     }
   }
 
-  function updateUrl(updates: Record<string, string | boolean | undefined>) {
+  function updateUrl(
+    updates: Record<string, string | boolean | undefined>,
+    options?: { preservePage?: boolean },
+  ) {
     const currentParams = new URLSearchParams(window.location.search)
     const nextUpdates = { ...updates }
+
+    if (!options?.preservePage) {
+      nextUpdates.page = undefined
+    }
 
     if (searchTimerRef.current) {
       clearPendingSearch()
       const trimmed = searchInput.trim()
       nextUpdates.search = trimmed
-      setPendingSearch(trimmed === search ? null : trimmed)
+      const searchChanged = trimmed !== search
+      setPendingSearch(searchChanged ? trimmed : null)
+      if (searchChanged) {
+        nextUpdates.page = undefined
+      }
     }
 
     const nextUrl = buildShopUrl(pathname, currentParams, nextUpdates)
     router.push(nextUrl, { scroll: false })
+  }
+
+  function goToPage(nextPage: number) {
+    const clampedPage = Math.max(1, Math.min(nextPage, totalPages))
+    updateUrl(
+      { page: clampedPage > 1 ? String(clampedPage) : undefined },
+      { preservePage: true },
+    )
+    window.scrollTo({ top: 0, behavior: "smooth" })
   }
 
   function resetFilters() {
@@ -117,6 +153,7 @@ export function ShopCatalog() {
       const currentParams = new URLSearchParams(window.location.search)
       const nextUrl = buildShopUrl(pathname, currentParams, {
         search: trimmed,
+        page: undefined,
       })
       router.replace(nextUrl, { scroll: false })
     }, 300)
@@ -141,7 +178,8 @@ export function ShopCatalog() {
   }, [])
 
   useEffect(() => {
-    let ignore = false
+    const controller = new AbortController()
+    const { signal } = controller
 
     async function loadProducts() {
       setLoading(true)
@@ -154,22 +192,32 @@ export function ShopCatalog() {
       if (categoryId) params.set("categoryId", categoryId)
       if (storeId) params.set("storeId", storeId)
       const selectedPrice = PRICE_RANGES.find((range) => range.id === priceRange)
-      if (selectedPrice?.minPriceMinor !== undefined) {
-        params.set("minPriceMinor", String(selectedPrice.minPriceMinor))
+      const effectiveMin =
+        selectedPrice?.minPriceMinor !== undefined
+          ? selectedPrice.minPriceMinor
+          : minPriceMinor
+      const effectiveMax =
+        selectedPrice?.maxPriceMinor !== undefined
+          ? selectedPrice.maxPriceMinor
+          : maxPriceMinor
+      if (effectiveMin !== undefined) {
+        params.set("minPriceMinor", String(effectiveMin))
       }
-      if (selectedPrice?.maxPriceMinor !== undefined) {
-        params.set("maxPriceMinor", String(selectedPrice.maxPriceMinor))
+      if (effectiveMax !== undefined) {
+        params.set("maxPriceMinor", String(effectiveMax))
       }
       if (inStockOnly) params.set("inStock", "true")
       if (onSaleOnly) params.set("offers", "true")
       params.set("sort", sort)
+      params.set("page", String(page))
+      params.set("limit", String(SHOP_PAGE_LIMIT))
       const url = `/api/v1/products?${params}`
 
       try {
-        const res = await fetch(url)
+        const res = await fetch(url, { signal })
 
         if (!res.ok) {
-          if (!ignore) {
+          if (!signal.aborted) {
             setError("Failed to load products. Please try again.")
           }
           return
@@ -178,20 +226,25 @@ export function ShopCatalog() {
         const body = (await res.json()) as ProductsResponse
         const nextProducts = Array.isArray(body.data) ? body.data : []
         const count = typeof body.meta?.total === "number" ? body.meta.total : 0
+        const nextTotalPages =
+          typeof body.meta?.totalPages === "number" && body.meta.totalPages >= 1
+            ? body.meta.totalPages
+            : Math.max(1, Math.ceil(count / SHOP_PAGE_LIMIT))
         const offers =
           typeof body.meta?.offerCount === "number" ? body.meta.offerCount : 0
 
-        if (!ignore) {
+        if (!signal.aborted) {
           setProducts(nextProducts)
           setTotal(count)
+          setTotalPages(nextTotalPages)
           setOfferCount(offers)
         }
       } catch {
-        if (!ignore) {
+        if (!signal.aborted) {
           setError("Unable to reach the server. Please try again.")
         }
       } finally {
-        if (!ignore) {
+        if (!signal.aborted) {
           setLoading(false)
         }
       }
@@ -199,16 +252,19 @@ export function ShopCatalog() {
 
     void loadProducts()
     return () => {
-      ignore = true
+      controller.abort()
     }
   }, [
     search,
     categoryId,
     priceRange,
+    minPriceMinor,
+    maxPriceMinor,
     storeId,
     inStockOnly,
     onSaleOnly,
     sort,
+    page,
     reloadTick,
   ])
 
@@ -248,11 +304,26 @@ export function ShopCatalog() {
         <ProductFilters
           categoryId={categoryId}
           priceRange={priceRange}
+          minPriceMinor={minPriceMinor}
+          maxPriceMinor={maxPriceMinor}
           storeId={storeId}
           inStockOnly={inStockOnly}
           onSaleOnly={onSaleOnly}
           onCategoryChange={(id) => updateUrl({ categoryId: id })}
-          onPriceRangeChange={(id) => updateUrl({ priceRange: id })}
+          onPriceRangeChange={(id) =>
+            updateUrl({
+              priceRange: id,
+              minPriceMinor: undefined,
+              maxPriceMinor: undefined,
+            })
+          }
+          onCustomPriceChange={(minMinor, maxMinor) =>
+            updateUrl({
+              priceRange: undefined,
+              minPriceMinor: minMinor !== undefined ? String(minMinor) : undefined,
+              maxPriceMinor: maxMinor !== undefined ? String(maxMinor) : undefined,
+            })
+          }
           onStoreChange={(id) => updateUrl({ storeId: id })}
           onInStockChange={(checked) => updateUrl({ inStock: checked })}
           onSaleChange={(checked) => updateUrl({ offers: checked })}
@@ -379,12 +450,50 @@ export function ShopCatalog() {
                 No products found
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                {categoryId || storeId || priceRange || inStockOnly || onSaleOnly
+                {categoryId ||
+                storeId ||
+                priceRange ||
+                minPriceMinor !== undefined ||
+                maxPriceMinor !== undefined ||
+                inStockOnly ||
+                onSaleOnly
                   ? "Try adjusting your filters or reset all filters."
                   : search
                     ? `No products matched "${search}". Try another keyword.`
-                    : "Check back soon for fresh groceries."}
+                    : page > 1
+                      ? "This page has no products."
+                      : "Check back soon for fresh groceries."}
               </p>
+              {page > 1 ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => goToPage(1)}
+                  className="mt-4"
+                >
+                  Go to page 1
+                </Button>
+              ) : (
+                (categoryId ||
+                  storeId ||
+                  priceRange ||
+                  minPriceMinor !== undefined ||
+                  maxPriceMinor !== undefined ||
+                  inStockOnly ||
+                  onSaleOnly ||
+                  search) && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={resetFilters}
+                    className="mt-4"
+                  >
+                    Reset all filters
+                  </Button>
+                )
+              )}
             </div>
           )}
 
@@ -396,6 +505,41 @@ export function ShopCatalog() {
                 <ProductCard key={product._id} product={product} />
               ))}
             </div>
+          )}
+
+          {!loading && !error && totalPages > 1 && (
+            <nav
+              aria-label="Shop pagination"
+              className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 shadow-xs"
+            >
+              <p className="text-xs font-medium text-muted-foreground">
+                Page {page} of {totalPages} · {total ?? 0} total
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => goToPage(page - 1)}
+                  disabled={page <= 1}
+                  className="h-8 gap-1 px-2.5 text-xs"
+                >
+                  <ChevronLeft className="size-3.5" aria-hidden="true" />
+                  Previous
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => goToPage(page + 1)}
+                  disabled={page >= totalPages}
+                  className="h-8 gap-1 px-2.5 text-xs"
+                >
+                  Next
+                  <ChevronRight className="size-3.5" aria-hidden="true" />
+                </Button>
+              </div>
+            </nav>
           )}
         </section>
       </div>

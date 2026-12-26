@@ -32,25 +32,58 @@ export const SORT_OPTIONS = [
   { value: "price_desc", label: "Price: High to Low" },
 ]
 
+export const SHOP_PAGE_LIMIT = 12
+
+export function bdtInputToMinor(value: string): number | undefined {
+  const trimmed = value.trim()
+  if (!trimmed) return undefined
+  const parsed = Number(trimmed)
+  if (!Number.isFinite(parsed) || parsed < 0) return undefined
+  const minor = Math.round(parsed * 100)
+  return Number.isSafeInteger(minor) ? minor : undefined
+}
+
+function parseMinorParam(raw: string | null): number | undefined {
+  const trimmed = raw?.trim() ?? ""
+  if (!/^\d+$/.test(trimmed)) return undefined
+  const parsed = Number(trimmed)
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : undefined
+}
+
 export function readShopSearchParams(searchParams: URLSearchParams) {
   const search = searchParams.get("search")?.trim() ?? ""
   const rawCategoryId = searchParams.get("categoryId")?.trim() ?? ""
   const rawStoreId = searchParams.get("storeId")?.trim() ?? ""
   const rawPriceRange = searchParams.get("priceRange")?.trim() ?? ""
   const rawSort = searchParams.get("sort")?.trim() ?? ""
+  const rawPage = searchParams.get("page")?.trim() ?? ""
+  const parsedPage = /^\d+$/.test(rawPage) ? Number(rawPage) : 1
+  const page =
+    Number.isSafeInteger(parsedPage) && parsedPage >= 1 ? parsedPage : 1
+
+  const priceRange = PRICE_RANGES.some((range) => range.id === rawPriceRange)
+    ? rawPriceRange
+    : ""
+  const minPriceMinor = priceRange
+    ? undefined
+    : parseMinorParam(searchParams.get("minPriceMinor"))
+  const maxPriceMinor = priceRange
+    ? undefined
+    : parseMinorParam(searchParams.get("maxPriceMinor"))
 
   return {
     search,
     categoryId: OBJECT_ID_REGEX.test(rawCategoryId) ? rawCategoryId : "",
     storeId: OBJECT_ID_REGEX.test(rawStoreId) ? rawStoreId : "",
-    priceRange: PRICE_RANGES.some((range) => range.id === rawPriceRange)
-      ? rawPriceRange
-      : "",
+    priceRange,
+    minPriceMinor,
+    maxPriceMinor,
     inStockOnly: searchParams.get("inStock") === "true",
     onSaleOnly: searchParams.get("offers") === "true",
     sort: SORT_OPTIONS.some((option) => option.value === rawSort)
       ? rawSort
       : "featured",
+    page,
   }
 }
 
@@ -66,7 +99,8 @@ export function buildShopUrl(
       value === undefined ||
       value === "" ||
       value === false ||
-      (key === "sort" && value === "featured")
+      (key === "sort" && value === "featured") ||
+      (key === "page" && value === "1")
     ) {
       params.delete(key)
     } else {

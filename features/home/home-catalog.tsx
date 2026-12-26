@@ -3,7 +3,7 @@
 import Image from "next/image"
 import Link from "next/link"
 import { useEffect, useState } from "react"
-import { ArrowRight } from "lucide-react"
+import { ArrowRight, ShoppingBasket } from "lucide-react"
 import {
   ProductCard,
   ProductCardSkeleton,
@@ -13,15 +13,19 @@ import { Button } from "@/components/ui/button"
 import { HomeSection } from "./home-section"
 
 type CatalogProduct = ShopProduct & { categoryId: string }
+
+interface ActiveCategory {
+  id: string
+  name: string
+  imageUrl?: string
+}
+
 const productGrid =
   "grid auto-rows-fr gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 motion-safe:[&_article_:is(button,a)]:transition-transform motion-safe:[&_article_:is(button,a):hover]:-translate-y-0.5"
 const categoryGrid = "grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4"
 
-async function loadCatalog(signal: AbortSignal): Promise<CatalogProduct[]> {
-  const response = await fetch("/api/v1/products?sort=featured", {
-    cache: "no-store",
-    signal,
-  })
+async function fetchJsonData<T>(path: string, signal: AbortSignal): Promise<T[]> {
+  const response = await fetch(path, { cache: "no-store", signal })
   if (!response.ok) throw new Error("Catalog unavailable")
   const body = await response.json()
   if (!body?.success || !Array.isArray(body.data))
@@ -30,36 +34,83 @@ async function loadCatalog(signal: AbortSignal): Promise<CatalogProduct[]> {
 }
 
 export function HomeCatalog() {
-  const [products, setProducts] = useState<CatalogProduct[] | null>(null)
+  const [categories, setCategories] = useState<ActiveCategory[] | null>(null)
+  const [featured, setFeatured] = useState<CatalogProduct[] | null>(null)
+  const [offers, setOffers] = useState<CatalogProduct[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
-    loadCatalog(controller.signal)
-      .then((data) => {
-        if (!controller.signal.aborted) setProducts(data)
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true)
-      })
+    const { signal } = controller
+
+    async function loadHomeSections() {
+      const [activeCategories, featuredProducts, offerProducts] =
+        await Promise.all([
+          fetchJsonData<{ id: string; name: string }>(
+            "/api/v1/categories",
+            signal,
+          ),
+          fetchJsonData<CatalogProduct>(
+            "/api/v1/products?sort=featured&limit=8",
+            signal,
+          ),
+          fetchJsonData<CatalogProduct>(
+            "/api/v1/products?offers=true&limit=4",
+            signal,
+          ),
+        ])
+
+      const coverMap = new Map<string, string>()
+      for (const product of [...featuredProducts, ...offerProducts]) {
+        if (!coverMap.has(product.categoryId) || product.stock > 0) {
+          coverMap.set(product.categoryId, product.imageUrl)
+        }
+      }
+
+      const topCategories = activeCategories.slice(0, 4)
+      const missingCovers = topCategories.filter(
+        (category) => !coverMap.has(category.id),
+      )
+
+      if (missingCovers.length > 0) {
+        const extraCovers = await Promise.all(
+          missingCovers.map(async (category) => {
+            try {
+              const items = await fetchJsonData<CatalogProduct>(
+                `/api/v1/products?categoryId=${category.id}&limit=1`,
+                signal,
+              )
+              return [category.id, items[0]?.imageUrl] as const
+            } catch {
+              return [category.id, undefined] as const
+            }
+          }),
+        )
+        for (const [id, imageUrl] of extraCovers) {
+          if (imageUrl) coverMap.set(id, imageUrl)
+        }
+      }
+
+      if (!signal.aborted) {
+        setCategories(
+          topCategories.map((category) => ({
+            id: category.id,
+            name: category.name,
+            imageUrl: coverMap.get(category.id),
+          })),
+        )
+        setFeatured(featuredProducts.slice(0, 8))
+        setOffers(offerProducts.slice(0, 4))
+      }
+    }
+
+    loadHomeSections().catch(() => {
+      if (!signal.aborted) setFailed(true)
+    })
+
     return () => controller.abort()
   }, [attempt])
-
-  const categoryCovers = new Map<string, CatalogProduct>()
-  for (const product of products ?? []) {
-    if (!categoryCovers.has(product.categoryId) || product.stock > 0) {
-      categoryCovers.set(product.categoryId, product)
-    }
-  }
-  const categories = Array.from(categoryCovers.values())
-    .sort((a, b) => a.categoryName.localeCompare(b.categoryName))
-    .slice(0, 4)
-
-  const featured = products?.slice(0, 8)
-  const offers = products
-    ?.filter((product) => product.effectivePriceMinor < product.priceMinor)
-    .slice(0, 4)
 
   const error = (
     <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -76,7 +127,7 @@ export function HomeCatalog() {
     </div>
   )
 
-  function productList(items: CatalogProduct[] | undefined, offer: boolean) {
+  function productList(items: CatalogProduct[] | null, offer: boolean) {
     if (failed) return error
     if (!items)
       return (
@@ -112,7 +163,7 @@ export function HomeCatalog() {
       >
         {failed ? (
           error
-        ) : !products ? (
+        ) : !categories ? (
           <div className={categoryGrid} aria-busy="true">
             {Array.from({ length: 4 }, (_, index) => (
               <div
@@ -123,18 +174,18 @@ export function HomeCatalog() {
           </div>
         ) : !categories.length ? (
           <p className="text-sm text-muted-foreground">
-            No categories have products yet.
+            No categories are available yet.
           </p>
         ) : (
           <div className={categoryGrid}>
-            {categories.map(
-              ({ categoryId, categoryName, imageUrl }) => (
-                <Link
-                  key={categoryId}
-                  href={`/shop?categoryId=${categoryId}`}
-                  className="group flex flex-col overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md"
-                >
-                  <div className="relative aspect-5/3 overflow-hidden bg-white">
+            {categories.map(({ id, name, imageUrl }) => (
+              <Link
+                key={id}
+                href={`/shop?categoryId=${id}`}
+                className="group flex flex-col overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md"
+              >
+                <div className="relative aspect-5/3 overflow-hidden bg-white">
+                  {imageUrl ? (
                     <Image
                       src={imageUrl}
                       fill
@@ -142,17 +193,21 @@ export function HomeCatalog() {
                       alt=""
                       className="object-contain p-3 motion-safe:transition-transform motion-safe:group-hover:scale-105"
                     />
-                  </div>
-                  <div className="flex flex-1 items-center justify-between gap-2 bg-primary/5 p-3 text-sm font-semibold wrap-anywhere sm:p-4 sm:text-base">
-                    {categoryName}
-                    <ArrowRight
-                      className="size-4 shrink-0 text-secondary motion-safe:transition-transform motion-safe:group-hover:translate-x-1 dark:text-primary"
-                      aria-hidden="true"
-                    />
-                  </div>
-                </Link>
-              )
-            )}
+                  ) : (
+                    <div className="grid size-full place-items-center text-muted-foreground/40">
+                      <ShoppingBasket className="size-10" aria-hidden="true" />
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-1 items-center justify-between gap-2 bg-primary/5 p-3 text-sm font-semibold wrap-anywhere sm:p-4 sm:text-base">
+                  {name}
+                  <ArrowRight
+                    className="size-4 shrink-0 text-secondary motion-safe:transition-transform motion-safe:group-hover:translate-x-1 dark:text-primary"
+                    aria-hidden="true"
+                  />
+                </div>
+              </Link>
+            ))}
           </div>
         )}
       </HomeSection>

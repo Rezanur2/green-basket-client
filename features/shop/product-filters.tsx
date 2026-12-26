@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from "react"
 import { ChevronDown, ChevronUp, SlidersHorizontal } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import {
   Sheet,
   SheetClose,
@@ -11,7 +12,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet"
 
-import { PRICE_RANGES } from "./shop-search"
+import { PRICE_RANGES, bdtInputToMinor } from "./shop-search"
 
 interface Option {
   id: string
@@ -21,11 +22,14 @@ interface Option {
 interface ProductFiltersProps {
   categoryId: string
   priceRange: string
+  minPriceMinor?: number
+  maxPriceMinor?: number
   storeId: string
   inStockOnly: boolean
   onSaleOnly: boolean
   onCategoryChange: (id: string) => void
   onPriceRangeChange: (id: string) => void
+  onCustomPriceChange: (minMinor?: number, maxMinor?: number) => void
   onStoreChange: (id: string) => void
   onInStockChange: (checked: boolean) => void
   onSaleChange: (checked: boolean) => void
@@ -109,11 +113,14 @@ async function loadOptions(
 export function ProductFilters({
   categoryId,
   priceRange,
+  minPriceMinor,
+  maxPriceMinor,
   storeId,
   inStockOnly,
   onSaleOnly,
   onCategoryChange,
   onPriceRangeChange,
+  onCustomPriceChange,
   onStoreChange,
   onInStockChange,
   onSaleChange,
@@ -121,7 +128,7 @@ export function ProductFilters({
 }: ProductFiltersProps) {
   const activeFilterCount = [
     categoryId,
-    priceRange,
+    priceRange || minPriceMinor !== undefined || maxPriceMinor !== undefined,
     storeId,
     inStockOnly,
     onSaleOnly,
@@ -130,9 +137,52 @@ export function ProductFilters({
   const [stores, setStores] = useState<Option[]>([])
   const [categoriesExpanded, setCategoriesExpanded] = useState(false)
   const [storesExpanded, setStoresExpanded] = useState(false)
+  const [minBdtInput, setMinBdtInput] = useState(
+    minPriceMinor !== undefined ? String(minPriceMinor / 100) : ""
+  )
+  const [maxBdtInput, setMaxBdtInput] = useState(
+    maxPriceMinor !== undefined ? String(maxPriceMinor / 100) : ""
+  )
+  const [prevMinMinor, setPrevMinMinor] = useState(minPriceMinor)
+  const [prevMaxMinor, setPrevMaxMinor] = useState(maxPriceMinor)
+  const [priceError, setPriceError] = useState("")
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [retry, setRetry] = useState(0)
+
+  if (minPriceMinor !== prevMinMinor || maxPriceMinor !== prevMaxMinor) {
+    setPrevMinMinor(minPriceMinor)
+    setPrevMaxMinor(maxPriceMinor)
+    setMinBdtInput(
+      minPriceMinor !== undefined ? String(minPriceMinor / 100) : ""
+    )
+    setMaxBdtInput(
+      maxPriceMinor !== undefined ? String(maxPriceMinor / 100) : ""
+    )
+    setPriceError("")
+  }
+
+  function applyCustomPrice(event: React.FormEvent) {
+    event.preventDefault()
+    const nextMin = bdtInputToMinor(minBdtInput)
+    const nextMax = bdtInputToMinor(maxBdtInput)
+
+    if (minBdtInput.trim() && nextMin === undefined) {
+      setPriceError("Enter a valid minimum BDT price.")
+      return
+    }
+    if (maxBdtInput.trim() && nextMax === undefined) {
+      setPriceError("Enter a valid maximum BDT price.")
+      return
+    }
+    if (nextMin !== undefined && nextMax !== undefined && nextMin > nextMax) {
+      setPriceError("Min price cannot exceed max price.")
+      return
+    }
+
+    setPriceError("")
+    onCustomPriceChange(nextMin, nextMax)
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -208,6 +258,45 @@ export function ProductFilters({
           value={priceRange}
           onChange={onPriceRangeChange}
         />
+        <form onSubmit={applyCustomPrice} className="mt-2.5 space-y-2">
+          <div className="grid grid-cols-2 gap-2">
+            <Input
+              type="number"
+              min="0"
+              step="0.01"
+              inputMode="decimal"
+              aria-label="Minimum price in BDT"
+              placeholder="Min ৳"
+              value={minBdtInput}
+              onChange={(event) => setMinBdtInput(event.target.value)}
+              className="h-8 px-2 text-xs"
+            />
+            <Input
+              type="number"
+              min="0"
+              step="0.01"
+              inputMode="decimal"
+              aria-label="Maximum price in BDT"
+              placeholder="Max ৳"
+              value={maxBdtInput}
+              onChange={(event) => setMaxBdtInput(event.target.value)}
+              className="h-8 px-2 text-xs"
+            />
+          </div>
+          {priceError && (
+            <p role="alert" className="text-xs text-destructive">
+              {priceError}
+            </p>
+          )}
+          <Button
+            type="submit"
+            variant="outline"
+            size="sm"
+            className="h-8 w-full text-xs"
+          >
+            Apply price
+          </Button>
+        </form>
       </div>
       <div className="border-t pt-4">
         <FilterGroup
