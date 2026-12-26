@@ -2,7 +2,7 @@
 
 import Image from "next/image"
 import Link from "next/link"
-import { Minus, Plus } from "lucide-react"
+import { ArrowRight, Minus, Plus } from "lucide-react"
 import { motion, useReducedMotion } from "motion/react"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { useCart } from "@/features/cart/cart-context"
@@ -47,7 +47,13 @@ function stockStatus(stock: number) {
   }
 }
 
-export function ProductCard({ product }: { product: ShopProduct }) {
+export function ProductCard({
+  product,
+  offer = false,
+}: {
+  product: ShopProduct
+  offer?: boolean
+}) {
   const reduceMotion = useReducedMotion()
   const { data: session, isPending } = authClient.useSession()
   const {
@@ -142,17 +148,19 @@ export function ProductCard({ product }: { product: ShopProduct }) {
           </span>
         </div>
 
-        <div className="mt-2 grid grid-cols-2 gap-1.5">
+        <div className={offer ? "mt-2 grid" : "mt-2 grid grid-cols-2 gap-1.5"}>
           <Link
             href={`/products/${product._id}`}
             className={buttonVariants({
-              variant: "outline",
+              variant: offer ? "default" : "outline",
               className: "h-9 text-xs",
             })}
           >
-            View Details
+            {offer ? (
+              <>Shop Now <ArrowRight aria-hidden="true" /></>
+            ) : "View Details"}
           </Link>
-          {isCustomer && cartItem && quantity > 0 ? (
+          {offer ? null : isCustomer && cartItem && quantity > 0 ? (
             <div
               role="group"
               aria-label={`Cart quantity for ${product.name}`}
@@ -207,6 +215,7 @@ export function ProductCard({ product }: { product: ShopProduct }) {
           ) : (
             <Button
               type="button"
+              aria-label={canAdd ? `Add to cart: ${product.name}` : undefined}
               disabled={!canAdd}
               onClick={() =>
                 void addToCart(product._id, 1, product.name)

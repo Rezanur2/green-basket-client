@@ -2,7 +2,15 @@ import Link from "next/link"
 
 import { Logo } from "@/components/shared/logo"
 
-const QUICK_LINKS = [{ href: "/", label: "Home" }]
+const QUICK_LINKS = [
+  { href: "/", label: "Home" },
+  { href: "/shop", label: "Shop" },
+  { href: "/#categories", label: "Categories" },
+  { href: "/#featured-products", label: "Featured Products" },
+  { href: "/#special-offers", label: "Special Offers" },
+  { href: "/#why-greenbasket", label: "Why GreenBasket" },
+  { href: "/#how-it-works", label: "How It Works" },
+]
 
 export function Footer() {
   const currentYear = new Date().getFullYear()
