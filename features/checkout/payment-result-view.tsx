@@ -314,8 +314,13 @@ export function PaymentResultView({
 
   const isConfirmedPaid = Boolean(
     statusData &&
-    statusData.paymentStatus === "PAID" &&
-    statusData.stockState === "FINALIZED"
+    (statusData.orders.length > 0
+      ? statusData.orders.every(
+          (order) =>
+            order.paymentStatus === "PAID" && order.stockState === "FINALIZED"
+        )
+      : statusData.paymentStatus === "PAID" &&
+        statusData.stockState === "FINALIZED")
   )
 
   const isPayablePending = Boolean(
@@ -857,9 +862,23 @@ export function PaymentResultView({
       )
     ).size > 1
   const isRefundState =
+    statusData.orders.some(
+      (order) =>
+        order.paymentStatus === "REFUND_PENDING" ||
+        order.paymentStatus === "REFUNDED" ||
+        order.paymentStatus === "REFUND_FAILED"
+    ) ||
     statusData.paymentStatus === "REFUND_PENDING" ||
     statusData.paymentStatus === "REFUNDED" ||
     statusData.paymentStatus === "REFUND_FAILED"
+  const hasMixedRefundStatuses =
+    isRefundState &&
+    statusData.orders.length > 1 &&
+    new Set(
+      statusData.orders.map(
+        (order) => `${order.orderStatus}:${order.paymentStatus}`
+      )
+    ).size > 1
   const isVerifiedFailedOrExpired =
     statusData.paymentStatus === "FAILED" ||
     statusData.stockState === "RESTORED" ||
@@ -874,9 +893,11 @@ export function PaymentResultView({
         badge={
           isCodOrder
             ? "Cash on Delivery"
-            : isRefundState
-              ? `Refund · ${statusData.paymentStatus}`
-              : `Order Status · ${statusData.paymentStatus}`
+            : hasMixedRefundStatuses
+              ? "Order & Refund Update"
+              : isRefundState
+                ? `Refund · ${statusData.paymentStatus}`
+                : `Order Status · ${statusData.paymentStatus}`
         }
         title={
           isCodOrder
@@ -889,9 +910,11 @@ export function PaymentResultView({
                 : hasMixedCodStatuses
                   ? "Cash on Delivery orders updated"
                   : "Cash on Delivery order recorded"
-            : isRefundState
-              ? "Refund status update"
-              : "Current order status"
+            : hasMixedRefundStatuses
+              ? "Order and refund statuses updated"
+              : isRefundState
+                ? "Refund status update"
+                : "Current order status"
         }
         description={
           isCodOrder
@@ -904,7 +927,9 @@ export function PaymentResultView({
                 : hasMixedCodStatuses
                   ? "This checkout includes multiple stores with different order and payment statuses."
                   : "This order uses Cash on Delivery. Pay in cash when your groceries arrive."
-            : "The status below reflects the latest server-verified state of your checkout."
+            : hasMixedRefundStatuses
+              ? "This checkout includes multiple stores with updated order and refund statuses."
+              : "The status below reflects the latest server-verified state of your checkout."
         }
         actions={
           <>
@@ -929,7 +954,7 @@ export function PaymentResultView({
         }
       >
         <div className="mt-6 space-y-2 rounded-xl border border-border bg-muted/40 p-4 text-sm">
-          {isCodOrder && statusData.orders.length > 1 ? (
+          {(isCodOrder || hasMixedRefundStatuses) && statusData.orders.length > 1 ? (
             <div className="space-y-2 border-b border-border/60 pb-2">
               {statusData.orders.map((order) => (
                 <div
