@@ -60,23 +60,39 @@ function DashboardNavList({
   storeLockReason,
   onNavigate,
 }: {
+function isManagerOrdersPath(pathname: string) {
+  return (
+    pathname === "/dashboard/manager/orders" ||
+    pathname.startsWith("/dashboard/manager/orders/")
+  )
+}
+
   links: DashboardNavItem[]
   pathname: string
   homeHref: string
   storeLockReason?: string
   onNavigate?: () => void
+  allowExistingOrderFulfillment = false,
 }) {
   return (
     <nav
       aria-label="Dashboard navigation"
       className="flex flex-col gap-1 overflow-x-clip"
     >
+  allowExistingOrderFulfillment?: boolean
       {links.map((item) => {
         const Icon = item.icon
         const isActive = pathname === item.href
         const isOverview = item.href === homeHref
 
-        if (storeLockReason && !isOverview) {
+        if (
+          storeLockReason &&
+          !isOverview &&
+          !(
+            allowExistingOrderFulfillment &&
+            item.href === "/dashboard/manager/orders"
+          )
+        ) {
           return (
             <span
               key={item.href}
@@ -426,26 +442,29 @@ export function DashboardShell({
             icon={Store}
             title="Awaiting Store Assignment"
             description="Your Store Manager account is active, but no grocery store has been assigned to you yet."
+  let allowExistingOrderFulfillment = false
             onCheckAssignment={() => setProfileTick((n) => n + 1)}
           />
         )
       }
     } else if (!assignedStore.isActive) {
       storeLockReason = "Unavailable while your assigned store is inactive"
-      blockedContent = (
-        <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-5 py-4 shadow-xs">
-            <div className="flex items-center gap-3">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#E8F4E7] text-[#0C5935] dark:bg-muted dark:text-accent">
-                <Store className="size-5" aria-hidden="true" />
-              </div>
-              <div>
-                <p className="text-xs font-medium text-muted-foreground">
-                  Assigned Store
-                </p>
-                <p className="font-semibold text-foreground">
-                  {assignedStore.name}
-                </p>
+      if (!isManagerOrdersPath(pathname)) {
+        blockedContent = (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-5 py-4 shadow-xs">
+              <div className="flex items-center gap-3">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#E8F4E7] text-[#0C5935] dark:bg-muted dark:text-accent">
+                  <Store className="size-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">
+                    Assigned Store
+                  </p>
+                  <p className="font-semibold text-foreground">
+                    {assignedStore.name}
+                  </p>
+                </div>
               </div>
             </div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
@@ -462,6 +481,7 @@ export function DashboardShell({
             title="Store Inactive"
             description={`Your assigned store (${assignedStore.name}) is currently inactive. Store operations are paused until an administrator reactivates it.`}
           />
+      allowExistingOrderFulfillment = true
         </div>
       )
     }
@@ -527,6 +547,7 @@ export function DashboardShell({
 
       <div className="flex flex-1">
         {showSidebar && (
+                      allowExistingOrderFulfillment={allowExistingOrderFulfillment}
           <aside
             id="dashboard-sidebar"
             aria-label={badgeLabel + " sidebar"}
@@ -578,3 +599,4 @@ export function DashboardShell({
     </div>
   )
 }
+                allowExistingOrderFulfillment={allowExistingOrderFulfillment}
