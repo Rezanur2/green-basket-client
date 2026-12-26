@@ -82,7 +82,9 @@ function isManagerOrdersPath(pathname: string) {
   allowExistingOrderFulfillment?: boolean
       {links.map((item) => {
         const Icon = item.icon
-        const isActive = pathname === item.href
+        const isActive =
+          pathname === item.href ||
+          (item.href !== homeHref && pathname.startsWith(`${item.href}/`))
         const isOverview = item.href === homeHref
 
         if (
