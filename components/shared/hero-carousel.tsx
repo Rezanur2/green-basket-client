@@ -1,10 +1,10 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { ArrowRight, LayoutGrid, Pause, Play } from "lucide-react"
-import { AnimatePresence, motion, useAnimate, useReducedMotion } from "motion/react"
+import { AnimatePresence, motion, useAnimate } from "motion/react"
 
 interface HeroSlide {
   id: string
@@ -19,6 +19,14 @@ interface HeroSlide {
 }
 
 const AUTOPLAY_MS = 5000
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)"
+
+function subscribeReducedMotion(onChange: () => void) {
+  const media = window.matchMedia(REDUCED_MOTION_QUERY)
+  media.addEventListener("change", onChange)
+  return () => media.removeEventListener("change", onChange)
+}
+
 const MotionLink = motion.create(Link)
 const fadeUp = {
   hidden: { opacity: 0, y: 10, transition: { duration: 0.16 } },
@@ -73,7 +81,11 @@ export function HeroCarousel() {
 
   const [hasKeyboardFocus, setHasKeyboardFocus] = useState(false)
   const [isHeld, setIsHeld] = useState(false)
-  const reduceMotion = useReducedMotion()
+  const reduceMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    () => window.matchMedia(REDUCED_MOTION_QUERY).matches,
+    () => false
+  )
   const totalSlides = HERO_SLIDES.length
   const currentSlide = HERO_SLIDES[activeIndex]
 
@@ -177,7 +189,7 @@ export function HeroCarousel() {
         <div className="absolute -inset-x-0.5 bottom-0 hidden h-48 sm:block bg-linear-to-t from-[#042D1D]/78 to-transparent" />
 
         <div className="relative my-auto max-sm:text-center sm:w-[58%] lg:max-w-xl">
-          <div className="grid">
+          <div key={reduceMotion ? "reduced" : "animated"} className="grid">
             {HERO_SLIDES.map((slide, index) => (
               <motion.div
                 key={slide.id}

@@ -27,11 +27,11 @@ export function HomeSection({
       className={`scroll-mt-16 ${className}`}
     >
       <motion.div
-        initial={reduceMotion ? false : { opacity: 0, y: 14 }}
+        initial={{ opacity: 0, y: 14 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, margin: "80px" }}
         transition={{ duration: reduceMotion ? 0 : 0.35, ease: "easeOut" }}
-        className="mx-auto max-w-7xl px-4 py-10 min-[375px]:px-5 sm:px-8 sm:py-14 lg:px-12"
+        className="mx-auto max-w-7xl px-4 py-10 min-[375px]:px-5 sm:px-8 sm:py-14 lg:px-12 motion-reduce:transform-none! motion-reduce:opacity-100!"
       >
         <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <h2
