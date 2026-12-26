@@ -986,11 +986,21 @@ export function PaymentResultView({
       badge={
         statusData.paymentStatus === "FAILED"
           ? "Payment Failed"
-          : "Session Expired"
+          : statusData.paymentStatus === "CANCELLED"
+            ? "Checkout Cancelled"
+            : "Session Expired"
       }
       badgeClassName="bg-destructive/10 text-destructive"
-      title="Payment could not be completed"
-      description="This checkout did not complete and any reserved stock has been released."
+      title={
+        statusData.paymentStatus === "CANCELLED"
+          ? "Checkout cancelled"
+          : "Payment could not be completed"
+      }
+      description={
+        statusData.paymentStatus === "CANCELLED"
+          ? "This checkout was cancelled and any reserved stock has been released."
+          : "This checkout did not complete and any reserved stock has been released."
+      }
       actions={
         <>
           <Link
