@@ -141,7 +141,7 @@ interface RecoveryAlertProps {
   onResume: () => void
   onRetryOrder: () => void
   onReloadCart?: () => void
-  showReturnToCart?: boolean
+  returnToCartHref?: string
 }
 
 function RecoveryAlert({
@@ -154,7 +154,7 @@ function RecoveryAlert({
   onResume,
   onRetryOrder,
   onReloadCart,
-  showReturnToCart,
+  returnToCartHref,
 }: RecoveryAlertProps) {
   return (
     <Alert variant="destructive">
@@ -207,9 +207,9 @@ function RecoveryAlert({
               Reload Cart
             </Button>
           )}
-          {showReturnToCart && (
+          {returnToCartHref && (
             <Link
-              href="/cart"
+              href={returnToCartHref}
               className={buttonVariants({
                 variant: "outline",
                 size: "sm",
@@ -224,7 +224,9 @@ function RecoveryAlert({
   )
 }
 
-export function CheckoutView() {
+export function CheckoutView({ basePath = "" }: { basePath?: string }) {
+  const cartHref = `${basePath}/cart`
+  const loginHref = `/login?next=${encodeURIComponent(basePath + "/checkout")}`
   const router = useRouter()
   const { data: session, isPending } = authClient.useSession()
   const {
@@ -333,9 +335,9 @@ export function CheckoutView() {
 
   useEffect(() => {
     if (!isPending && !user) {
-      router.replace(`/login?next=${encodeURIComponent("/checkout")}`)
+      router.replace(loginHref)
     }
-  }, [isPending, user, router])
+  }, [isPending, user, router, loginHref])
 
   useEffect(() => {
     if (isPending || !accountKey || revalidatedRef.current) return
@@ -472,7 +474,7 @@ export function CheckoutView() {
       }
 
       if (response.status === 401) {
-        router.replace(`/login?next=${encodeURIComponent("/checkout")}`)
+        router.replace(loginHref)
         return
       }
 
@@ -683,7 +685,7 @@ export function CheckoutView() {
       }
 
       if (response.status === 401) {
-        router.replace(`/login?next=${encodeURIComponent("/checkout")}`)
+        router.replace(loginHref)
         return
       }
 
@@ -806,7 +808,13 @@ export function CheckoutView() {
 
   return (
     <div className="bg-background">
-      <div className="border-b border-border bg-[#E8F4E7] dark:bg-muted/40">
+      <div
+        className={
+          basePath
+            ? "rounded-2xl border border-primary/15 bg-sidebar-accent/70 text-secondary dark:text-foreground"
+            : "border-b border-border bg-sidebar-accent text-foreground dark:bg-muted/40"
+        }
+      >
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6 sm:px-6 sm:py-8 lg:flex-row lg:items-end lg:justify-between lg:px-8">
           <div>
             <nav
@@ -817,14 +825,14 @@ export function CheckoutView() {
                 Home
               </Link>
               <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
-              <Link href="/cart" className="hover:text-foreground">
+              <Link href={cartHref} className="hover:text-foreground">
                 My Cart
               </Link>
               <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
               <span className="font-medium text-foreground">Checkout</span>
             </nav>
 
-            <h1 className="mt-2 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
               Checkout
             </h1>
           </div>
@@ -976,7 +984,7 @@ export function CheckoutView() {
                   isSubmitting={isSubmitting}
                   onResume={() => void handleResumeActiveCheckout()}
                   onRetryOrder={handleRetryPendingOrder}
-                  showReturnToCart
+                  returnToCartHref={cartHref}
                 />
               )}
 
@@ -1236,7 +1244,7 @@ export function CheckoutView() {
 
               <div>
                 <Link
-                  href="/cart"
+                  href={cartHref}
                   className={buttonVariants({
                     variant: "ghost",
                     size: "sm",

@@ -25,11 +25,11 @@ function CartSkeleton() {
   return (
     <div
       role="status"
-      className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8"
+      className="@container mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8"
     >
       <span className="sr-only">Loading shopping cart</span>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 @[60rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader className="border-b">
             <Skeleton className="h-6 w-40" />
@@ -75,7 +75,7 @@ function CartSkeleton() {
   )
 }
 
-export function ShoppingCart() {
+export function ShoppingCart({ basePath = "" }: { basePath?: string }) {
   const router = useRouter()
   const reduceMotion = useReducedMotion()
   const { data: session, isPending } = authClient.useSession()
@@ -96,13 +96,19 @@ export function ShoppingCart() {
 
   useEffect(() => {
     if (!isPending && !user) {
-      router.replace(`/login?next=${encodeURIComponent("/cart")}`)
+      router.replace(`/login?next=${encodeURIComponent(basePath + "/cart")}`)
     }
-  }, [isPending, user, router])
+  }, [isPending, user, router, basePath])
 
   return (
     <div className="bg-background">
-      <div className="border-b border-border bg-[#E8F4E7] dark:bg-muted/40">
+      <div
+        className={
+          basePath
+            ? "rounded-2xl border border-primary/15 bg-sidebar-accent/70 text-secondary dark:text-foreground"
+            : "border-b border-border bg-sidebar-accent text-foreground dark:bg-muted/40"
+        }
+      >
         <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
           <nav
             aria-label="Breadcrumb"
@@ -115,7 +121,7 @@ export function ShoppingCart() {
             <span className="font-medium text-foreground">My Cart</span>
           </nav>
 
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
             My Cart
           </h1>
         </div>
@@ -206,7 +212,7 @@ export function ShoppingCart() {
           initial={reduceMotion ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2, ease: "easeOut" }}
-          className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8"
+          className="@container mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8"
         >
           {cartError && (
             <Alert variant="destructive" className="mb-6">
@@ -227,7 +233,7 @@ export function ShoppingCart() {
             </Alert>
           )}
 
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 items-start gap-6 @[60rem]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <Card className="min-w-0 gap-0 py-0">
               <CardHeader className="flex flex-row items-center justify-between border-b px-4 py-4 sm:px-5">
                 <CardTitle className="text-base font-semibold">
@@ -263,6 +269,7 @@ export function ShoppingCart() {
             </Card>
 
             <CartSummary
+              checkoutHref={`${basePath}/checkout`}
               cart={cart}
               loadingCart={loadingCart}
               isCartMutating={isCartMutating}

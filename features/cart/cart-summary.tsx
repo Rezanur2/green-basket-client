@@ -22,6 +22,7 @@ const currency = new Intl.NumberFormat("en-BD", {
 })
 
 interface CartSummaryProps {
+  checkoutHref: string
   cart: CartData
   loadingCart: boolean
   isCartMutating: boolean
@@ -29,6 +30,7 @@ interface CartSummaryProps {
 }
 
 export function CartSummary({
+  checkoutHref,
   cart,
   loadingCart,
   isCartMutating,
@@ -131,7 +133,7 @@ export function CartSummary({
           </Button>
         ) : (
           <Link
-            href="/checkout"
+            href={checkoutHref}
             className={buttonVariants({
               className:
                 "h-11 w-full gap-2 border border-transparent text-sm font-semibold",

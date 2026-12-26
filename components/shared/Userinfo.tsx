@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ChevronDown, LayoutDashboard, LogOut } from "lucide-react"
+import { ChevronDown, LayoutDashboard, LogOut, ShoppingBag } from "lucide-react"
 import { toast } from "sonner"
 
 import { authClient } from "@/lib/auth-client"
@@ -12,6 +12,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 
 interface UserinfoProps {
   variant?: "desktop" | "mobile"
+  customerDashboard?: boolean
   onAction?: () => void
 }
 
@@ -49,6 +50,7 @@ export async function signOutUser(router: {
 
 export default function Userinfo({
   variant = "desktop",
+  customerDashboard = false,
   onAction,
 }: UserinfoProps) {
   const router = useRouter()
@@ -232,23 +234,24 @@ export default function Userinfo({
   }
 
   return (
-    <div ref={menuRef} className="relative max-md:hidden flex w-44 justify-end">
+    <div ref={menuRef} className={customerDashboard ? "relative" : "relative max-md:hidden flex w-44 justify-end"}>
       <Button
         type="button"
         variant="outline"
         aria-expanded={menuOpen}
         aria-haspopup="menu"
+        aria-label={`Account menu for ${displayName}`}
         onClick={() => setMenuOpen((prev) => !prev)}
-        className="h-10 gap-2 rounded-full border-[#C5C7C3] bg-card pr-3 pl-1.5 text-foreground hover:bg-[#CBE8D2]! hover:text-secondary dark:border-input dark:hover:bg-muted! dark:hover:text-accent"
+        className="h-10 gap-2 rounded-full border-[#C5C7C3] bg-card pr-3 pl-1.5 text-foreground hover:bg-[#CBE8D2]! hover:text-secondary max-md:w-10 max-md:px-0 dark:border-input dark:hover:bg-muted! dark:hover:text-accent"
       >
         <Avatar className="size-7 shrink-0">
           <AvatarImage src={user.image ?? undefined} alt={displayName} />
           <AvatarFallback>{initials || "U"}</AvatarFallback>
         </Avatar>
-        <span className="max-w-28 truncate text-sm font-semibold">
+        <span className="hidden max-w-28 truncate text-sm font-semibold md:inline">
           {displayName}
         </span>
-        <ChevronDown className="h-4 w-4 opacity-70" aria-hidden="true" />
+        <ChevronDown className="hidden h-4 w-4 opacity-70 md:block" aria-hidden="true" />
       </Button>
 
       {menuOpen && (
@@ -282,6 +285,18 @@ export default function Userinfo({
             <LayoutDashboard className="h-4 w-4 text-primary" aria-hidden="true" />
             Dashboard
           </Link>
+
+          {customerDashboard && (
+            <Link
+              role="menuitem"
+              href="/shop"
+              onClick={() => setMenuOpen(false)}
+              className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+            >
+              <ShoppingBag className="size-4 text-primary" aria-hidden="true" />
+              Browse Shop
+            </Link>
+          )}
 
           <button
             type="button"

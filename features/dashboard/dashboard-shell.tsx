@@ -1,6 +1,12 @@
 "use client"
 
-import { createContext, useEffect, useState, type ReactNode } from "react"
+import {
+  createContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import {
@@ -18,6 +24,7 @@ import {
 import { authClient } from "@/lib/auth-client"
 import { getDashboardHref } from "@/components/shared/Userinfo"
 import { Logo } from "@/components/shared/logo"
+import { CartButton } from "@/features/cart/cart-button"
 import Userinfo from "@/components/shared/Userinfo"
 import { DashboardSidebarFooter } from "@/features/dashboard/dashboard-sidebar-footer"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -53,13 +60,6 @@ interface DashboardShellProps {
   children: ReactNode
 }
 
-function DashboardNavList({
-  links,
-  pathname,
-  homeHref,
-  storeLockReason,
-  onNavigate,
-}: {
 function isManagerOrdersPath(pathname: string) {
   return (
     pathname === "/dashboard/manager/orders" ||
@@ -67,19 +67,26 @@ function isManagerOrdersPath(pathname: string) {
   )
 }
 
+function DashboardNavList({
+  links,
+  pathname,
+  homeHref,
+  storeLockReason,
+  allowExistingOrderFulfillment = false,
+  onNavigate,
+}: {
   links: DashboardNavItem[]
   pathname: string
   homeHref: string
   storeLockReason?: string
+  allowExistingOrderFulfillment?: boolean
   onNavigate?: () => void
-  allowExistingOrderFulfillment = false,
 }) {
   return (
     <nav
       aria-label="Dashboard navigation"
       className="flex flex-col gap-1 overflow-x-clip"
     >
-  allowExistingOrderFulfillment?: boolean
       {links.map((item) => {
         const Icon = item.icon
         const isActive =
@@ -230,6 +237,20 @@ export interface LiveUserProfile {
 
 export const AssignedStoreContext = createContext<LiveUserProfile["assignedStore"]>(null)
 
+function subscribeWideScreen(callback: () => void) {
+  const media = window.matchMedia("(min-width: 1536px)")
+  media.addEventListener("change", callback)
+  return () => media.removeEventListener("change", callback)
+}
+
+function getWideScreenSnapshot() {
+  return window.matchMedia("(min-width: 1536px)").matches
+}
+
+function getServerSnapshot() {
+  return false
+}
+
 export function DashboardShell({
   badgeLabel,
   homeHref,
@@ -239,14 +260,22 @@ export function DashboardShell({
 }: DashboardShellProps) {
   const pathname = usePathname()
   const router = useRouter()
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const isWideScreen = useSyncExternalStore(
+    subscribeWideScreen,
+    getWideScreenSnapshot,
+    getServerSnapshot
+  )
+  const [sidebarOverride, setSidebarOverride] = useState<boolean | null>(null)
+  const sidebarOpen = sidebarOverride ?? isWideScreen
   const [mobileOpen, setMobileOpen] = useState(false)
   const { data: session, isPending, isRefetching } = authClient.useSession()
   const user = session?.user
   const [liveProfile, setLiveProfile] = useState<LiveUserProfile | null>(null)
-  const [loadingProfile, setLoadingProfile] = useState(false)
+  const [verifiedRequest, setVerifiedRequest] = useState("")
   const [profileError, setProfileError] = useState("")
   const [profileTick, setProfileTick] = useState(0)
+  const profileRequest = `${user?.id}:${pathname}:${profileTick}`
+  const loadingProfile = verifiedRequest !== profileRequest
 
   useEffect(() => {
     if (!isPending && !isRefetching && !user) {
@@ -261,28 +290,28 @@ export function DashboardShell({
     let ignore = false
 
     async function loadLiveProfile() {
-      setLoadingProfile(true)
-      setProfileError("")
       try {
         const res = await fetch("/api/v1/users/me", {
           credentials: "include",
+          cache: "no-store",
         })
+        if (ignore) return
         if (res.status === 401) {
+          setLiveProfile(null)
           router.replace(
             `/login?next=${encodeURIComponent(pathname + window.location.search)}`
           )
           return
         }
         if (!res.ok) {
-          if (!ignore) {
-            setProfileError(
-              "Unable to verify your dashboard permissions. Please try again."
-            )
-          }
+          setProfileError(
+            "Unable to verify your dashboard permissions. Please try again."
+          )
           return
         }
         const body = (await res.json()) as { data?: LiveUserProfile }
         if (!ignore && body.data && body.data.id === user?.id) {
+          setProfileError("")
           setLiveProfile(body.data)
         } else if (!ignore) {
           setProfileError("Unable to verify your account profile.")
@@ -295,7 +324,7 @@ export function DashboardShell({
         }
       } finally {
         if (!ignore) {
-          setLoadingProfile(false)
+          setVerifiedRequest(profileRequest)
         }
       }
     }
@@ -304,7 +333,7 @@ export function DashboardShell({
     return () => {
       ignore = true
     }
-  }, [user?.id, pathname, profileTick, router])
+  }, [user?.id, pathname, profileRequest, router])
 
   const activeProfile =
     user?.id && liveProfile?.id === user.id ? liveProfile : null
@@ -413,6 +442,7 @@ export function DashboardShell({
 
   let blockedContent: ReactNode = null
   let storeLockReason: string | undefined
+  let allowExistingOrderFulfillment = false
 
   if (allowedRole === "MANAGER") {
     const managerStatus = activeProfile.managerStatus
@@ -444,12 +474,12 @@ export function DashboardShell({
             icon={Store}
             title="Awaiting Store Assignment"
             description="Your Store Manager account is active, but no grocery store has been assigned to you yet."
-  let allowExistingOrderFulfillment = false
             onCheckAssignment={() => setProfileTick((n) => n + 1)}
           />
         )
       }
     } else if (!assignedStore.isActive) {
+      allowExistingOrderFulfillment = true
       storeLockReason = "Unavailable while your assigned store is inactive"
       if (!isManagerOrdersPath(pathname)) {
         blockedContent = (
@@ -468,24 +498,23 @@ export function DashboardShell({
                   </p>
                 </div>
               </div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+                <span
+                  className="size-1.5 rounded-full bg-amber-600 dark:bg-amber-400"
+                  aria-hidden="true"
+                />
+                Inactive
+              </span>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
-              <span
-                className="size-1.5 rounded-full bg-amber-600 dark:bg-amber-400"
-                aria-hidden="true"
-              />
-              Inactive
-            </span>
-          </div>
 
-          <StatusGateCard
-            icon={Store}
-            title="Store Inactive"
-            description={`Your assigned store (${assignedStore.name}) is currently inactive. Store operations are paused until an administrator reactivates it.`}
-          />
-      allowExistingOrderFulfillment = true
-        </div>
-      )
+            <StatusGateCard
+              icon={Store}
+              title="Store Inactive"
+              description={`Your assigned store (${assignedStore.name}) is currently inactive. Store operations are paused until an administrator reactivates it.`}
+            />
+          </div>
+        )
+      }
     }
   }
 
@@ -518,6 +547,7 @@ export function DashboardShell({
                       pathname={pathname}
                       homeHref={homeHref}
                       storeLockReason={storeLockReason}
+                      allowExistingOrderFulfillment={allowExistingOrderFulfillment}
                       onNavigate={() => setMobileOpen(false)}
                     />
                   </div>
@@ -531,9 +561,10 @@ export function DashboardShell({
 
             <Link
               href={homeHref}
+              aria-label="GreenBasket dashboard"
               className="flex items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
             >
-              <Logo />
+              <Logo className={userRole === "CUSTOMER" ? "max-[375px]:[&>span]:hidden" : undefined} />
             </Link>
 
             <span className="hidden rounded-md bg-[#0C5935] px-2 py-0.5 text-xs font-semibold text-[#C6EF65] sm:inline-block dark:bg-[#16834A]/30 dark:text-[#C6EF65]">
@@ -541,15 +572,15 @@ export function DashboardShell({
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
-            <Userinfo variant="desktop" />
+          <div className="flex items-center gap-1 sm:gap-3">
+            {userRole === "CUSTOMER" && <CartButton href="/dashboard/customer/cart" />}
+            <Userinfo variant="desktop" customerDashboard={userRole === "CUSTOMER"} />
           </div>
         </div>
       </header>
 
       <div className="flex flex-1">
         {showSidebar && (
-                      allowExistingOrderFulfillment={allowExistingOrderFulfillment}
           <aside
             id="dashboard-sidebar"
             aria-label={badgeLabel + " sidebar"}
@@ -568,7 +599,7 @@ export function DashboardShell({
                 aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
                 aria-controls="dashboard-sidebar"
                 aria-expanded={sidebarOpen}
-                onClick={() => setSidebarOpen((open) => !open)}
+                onClick={() => setSidebarOverride(!sidebarOpen)}
                 className="grid size-10 shrink-0 place-items-center rounded-lg transition-colors hover:bg-[#D6ECD8] focus-visible:outline-2 focus-visible:outline-ring dark:hover:bg-[#1A3525]"
               >
                 {sidebarOpen ? (
@@ -584,6 +615,7 @@ export function DashboardShell({
                 pathname={pathname}
                 homeHref={homeHref}
                 storeLockReason={storeLockReason}
+                allowExistingOrderFulfillment={allowExistingOrderFulfillment}
               />
             </div>
             <DashboardSidebarFooter />
@@ -601,4 +633,3 @@ export function DashboardShell({
     </div>
   )
 }
-                allowExistingOrderFulfillment={allowExistingOrderFulfillment}
