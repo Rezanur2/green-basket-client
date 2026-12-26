@@ -127,3 +127,77 @@ export interface PaymentStatusApiResponse {
   code?: string
   data?: PaymentStatusData
 }
+
+export interface ScopedOrderItem {
+  productId: string
+  name: string
+  imageUrl: string
+  unit: string
+  qty: number
+  unitPriceMinor: number
+  discountPriceMinor: number | null
+  lineTotalMinor: number
+}
+
+export interface SafePaymentSummary {
+  provider: PaymentMethod
+  status: string
+  amountMinor: number
+  currency: "BDT"
+  transactionId: string | null
+  recordedAt: string
+  updatedAt: string
+}
+
+export interface SafeRefundSummary {
+  status: string
+  amountMinor: number
+  currency: "BDT"
+  transactionId: string | null
+  failureReason: string
+  recordedAt: string
+  updatedAt: string
+}
+
+export interface CustomerOrderListItem {
+  id: string
+  checkoutId: string
+  orderNumber: string
+  storeId: string
+  storeName: string
+  items: ScopedOrderItem[]
+  itemCount: number
+  subtotalMinor: number
+  discountMinor: number
+  deliveryFeeMinor: number
+  totalMinor: number
+  currency: "BDT"
+  paymentMethod: PaymentMethod
+  paymentStatus: OrderPaymentStatus
+  orderStatus: OrderStatus
+  stockState: StockState
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ManagerOrderListItem extends CustomerOrderListItem {
+  customerName: string
+}
+
+export interface ScopedOrderDetail extends CustomerOrderListItem {
+  customerName?: string
+  delivery: {
+    name: string
+    phone: string
+    address: string
+  }
+  paymentSummary: SafePaymentSummary | null
+  refundSummary: SafeRefundSummary | null
+}
+
+export interface OrderListMeta {
+  page: number
+  limit: number
+  total: number
+  totalPages: number
+}
