@@ -38,6 +38,7 @@ export function Navbar({ cartCount }: NavbarProps) {
   const navLinks = [
     { href: "/", label: "Home" },
     { href: "/shop", label: "Shop" },
+    ...(isCustomer ? [{ href: "/dashboard/customer/assistant", label: "AI Assistant" }] : []),
   ]
 
   const dashboardHref = getDashboardHref(sessionUser?.role)
@@ -52,7 +53,10 @@ export function Navbar({ cartCount }: NavbarProps) {
           <Logo />
         </Link>
 
-        <nav aria-label="Primary navigation" className="hidden items-center gap-8 md:flex">
+        <nav
+          aria-label="Primary navigation"
+          className={`hidden items-center gap-8 whitespace-nowrap ${isCustomer ? "lg:flex" : "md:flex"}`}
+        >
           {navLinks.map((item) => {
             const isActive = isActiveLink(item.href)
             return (
@@ -90,7 +94,7 @@ export function Navbar({ cartCount }: NavbarProps) {
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger
               aria-label="Open navigation menu"
-              className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-[#C5C7C3] dark:border-input bg-card text-foreground transition-colors hover:bg-muted active:bg-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+              className={`inline-flex h-10 w-10 items-center justify-center rounded-md border border-[#C5C7C3] dark:border-input bg-card text-foreground transition-colors hover:bg-muted active:bg-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${isCustomer ? "lg:hidden" : "md:hidden"}`}
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </SheetTrigger>

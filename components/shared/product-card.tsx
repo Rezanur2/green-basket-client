@@ -26,7 +26,7 @@ const currency = new Intl.NumberFormat("en-BD", {
   currencyDisplay: "narrowSymbol",
 })
 
-function stockStatus(stock: number) {
+export function stockStatus(stock: number) {
   if (stock <= 0) {
     return {
       label: "Out of stock",
