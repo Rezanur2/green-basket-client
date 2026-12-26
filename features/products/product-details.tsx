@@ -165,8 +165,14 @@ export function ProductDetails({ productId }: { productId: string }) {
         }
 
         if (!res.ok) {
+          const errorBody = (await res.json().catch(() => ({}))) as {
+            message?: string
+          }
           if (!ignore) {
-            setError("Failed to load product details. Please try again.")
+            setError(
+              errorBody.message ||
+                "Failed to load product details. Please try again.",
+            )
           }
           return
         }

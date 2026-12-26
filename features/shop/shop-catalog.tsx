@@ -217,8 +217,13 @@ export function ShopCatalog() {
         const res = await fetch(url, { signal })
 
         if (!res.ok) {
+          const errorBody = (await res.json().catch(() => ({}))) as {
+            message?: string
+          }
           if (!signal.aborted) {
-            setError("Failed to load products. Please try again.")
+            setError(
+              errorBody.message || "Failed to load products. Please try again.",
+            )
           }
           return
         }
