@@ -5,13 +5,9 @@ import Image from "next/image"
 import Link from "next/link"
 import {
   ArrowRight,
-  ArrowRightLeft,
-  CookingPot,
   Leaf,
-  ListChecks,
   LoaderCircle,
   RefreshCw,
-  Scale,
   Send,
 } from "lucide-react"
 
@@ -26,18 +22,7 @@ import {
   type SuggestedProduct,
 } from "./assistant-api"
 
-const starters = [
-  {
-    icon: ListChecks,
-    question: "What should I buy for a week of meals for two?",
-  },
-  { icon: CookingPot, question: "What can I cook with rice and eggs tonight?" },
-  {
-    icon: ArrowRightLeft,
-    question: "What can I use if spinach is out of stock?",
-  },
-  { icon: Scale, question: "How much rice do I need for four people?" },
-]
+import { starters } from "./starters"
 
 function ProductLink({ product }: { product: SuggestedProduct }) {
   const status = stockStatus(product.stock)
@@ -73,8 +58,10 @@ function ProductLink({ product }: { product: SuggestedProduct }) {
   )
 }
 
-export function GroceryAssistant() {
-  const [draft, setDraft] = useState("")
+export function GroceryAssistant({ starter }: { starter?: string }) {
+  const [draft, setDraft] = useState(
+    () => starters.find((item) => item.id === starter)?.question ?? ""
+  )
   const [exchanges, setExchanges] = useState<Exchange[]>([])
   const [pending, setPending] = useState("")
   const [error, setError] = useState("")

@@ -50,9 +50,11 @@ export function stockStatus(stock: number) {
 export function ProductCard({
   product,
   offer = false,
+  compact = false,
 }: {
   product: ShopProduct
   offer?: boolean
+  compact?: boolean
 }) {
   const reduceMotion = useReducedMotion()
   const { data: session, isPending } = authClient.useSession()
@@ -82,10 +84,7 @@ export function ProductCard({
     isCartMutating ||
     (isCustomer && (loadingCart || !cart || Boolean(cartError)))
 
-  const canAdd =
-    stock > 0 &&
-    (isGuest || isCustomer) &&
-    !controlsDisabled
+  const canAdd = stock > 0 && (isGuest || isCustomer) && !controlsDisabled
 
   const canIncrease =
     !controlsDisabled &&
@@ -101,9 +100,11 @@ export function ProductCard({
     <motion.article
       whileHover={reduceMotion ? undefined : { y: -3 }}
       transition={{ duration: 0.18, ease: "easeOut" }}
-      className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-shadow hover:shadow-md"
+      className={`group flex min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-xs transition-shadow hover:shadow-md ${compact ? "items-center gap-3 p-3 sm:gap-4" : "flex-col"}`}
     >
-      <div className="relative h-48 overflow-hidden bg-[radial-gradient(ellipse_at_center,#FFFFFF_25%,#F3FAF6_60%,#E5F3EB_100%)] sm:h-52 lg:h-48">
+      <div
+        className={`relative overflow-hidden bg-[radial-gradient(ellipse_at_center,#FFFFFF_25%,#F3FAF6_60%,#E5F3EB_100%)] ${compact ? "size-20 shrink-0 rounded-lg sm:size-28" : "h-48 sm:h-52 lg:h-48"}`}
+      >
         <Image
           unoptimized
           fill
@@ -118,18 +119,46 @@ export function ProductCard({
         )}
       </div>
 
-      <div className="flex flex-1 flex-col p-3.5">
-        <p className="truncate text-[11px] font-medium tracking-wide text-secondary uppercase dark:text-primary">
-          {product.categoryName}
-        </p>
-        <h2 className="mt-1 line-clamp-2 text-base leading-5 font-medium wrap-anywhere">
-          {product.name}
-        </h2>
-        <p className="mt-1 mb-3 truncate text-xs text-muted-foreground">
-          {product.storeName} · {product.unit}
-        </p>
+      <div
+        className={
+          compact
+            ? "flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2"
+            : "flex flex-1 flex-col p-3.5"
+        }
+      >
+        {compact ? (
+          <div className="w-full">
+            <p className="truncate text-xs text-muted-foreground">
+              {product.storeName} · {product.unit}
+            </p>
+            <Link
+              href={`/products/${product._id}`}
+              className="mt-1 line-clamp-2 text-sm leading-5 font-semibold wrap-anywhere hover:underline sm:text-base"
+            >
+              {product.name}
+            </Link>
+          </div>
+        ) : (
+          <>
+            <p className="truncate text-[11px] font-medium tracking-wide text-secondary uppercase dark:text-primary">
+              {product.categoryName}
+            </p>
+            <h2 className="mt-1 line-clamp-2 text-base leading-5 font-medium wrap-anywhere">
+              {product.name}
+            </h2>
+            <p className="mt-1 mb-3 truncate text-xs text-muted-foreground">
+              {product.storeName} · {product.unit}
+            </p>
+          </>
+        )}
 
-        <div className="mt-auto flex items-center justify-between gap-2 border-t pt-2">
+        <div
+          className={
+            compact
+              ? "mr-auto"
+              : "mt-auto flex items-center justify-between gap-2 border-t pt-2"
+          }
+        >
           <div className="flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
             <span className="text-lg font-medium">
               {currency.format(effectivePriceMinor / 100)}
@@ -148,18 +177,32 @@ export function ProductCard({
           </span>
         </div>
 
-        <div className={offer ? "mt-2 grid" : "mt-2 grid grid-cols-2 gap-1.5"}>
-          <Link
-            href={`/products/${product._id}`}
-            className={buttonVariants({
-              variant: offer ? "default" : "outline",
-              className: "h-9 text-xs",
-            })}
-          >
-            {offer ? (
-              <>Shop Now <ArrowRight aria-hidden="true" /></>
-            ) : "View Details"}
-          </Link>
+        <div
+          className={
+            compact
+              ? "grid w-full min-[430px]:w-28"
+              : offer
+                ? "mt-2 grid"
+                : "mt-2 grid grid-cols-2 gap-1.5"
+          }
+        >
+          {!compact && (
+            <Link
+              href={`/products/${product._id}`}
+              className={buttonVariants({
+                variant: offer ? "default" : "outline",
+                className: "h-9 text-xs",
+              })}
+            >
+              {offer ? (
+                <>
+                  Shop Now <ArrowRight aria-hidden="true" />
+                </>
+              ) : (
+                "View Details"
+              )}
+            </Link>
+          )}
           {offer ? null : isCustomer && cartItem && quantity > 0 ? (
             <div
               role="group"
@@ -183,7 +226,7 @@ export function ProductCard({
                   } else {
                     void updateCartItem(
                       product._id,
-                      Math.max(1, Math.min(quantity - 1, availableStock)),
+                      Math.max(1, Math.min(quantity - 1, availableStock))
                     )
                   }
                 }}
@@ -205,9 +248,7 @@ export function ProductCard({
                 disabled={!canIncrease}
                 aria-label={`Increase quantity of ${product.name}`}
                 className="h-full shrink-0 text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground dark:hover:bg-primary-foreground/10"
-                onClick={() =>
-                  void updateCartItem(product._id, quantity + 1)
-                }
+                onClick={() => void updateCartItem(product._id, quantity + 1)}
               >
                 <Plus className="size-3.5" />
               </Button>
@@ -217,9 +258,7 @@ export function ProductCard({
               type="button"
               aria-label={canAdd ? `Add to cart: ${product.name}` : undefined}
               disabled={!canAdd}
-              onClick={() =>
-                void addToCart(product._id, 1, product.name)
-              }
+              onClick={() => void addToCart(product._id, 1, product.name)}
               className={
                 stock > 0
                   ? "h-9 text-xs"
@@ -232,7 +271,8 @@ export function ProductCard({
                 "Adding..."
               ) : (
                 <>
-                  <Plus className="size-3.5" /> Add
+                  <Plus className="size-3.5" />{" "}
+                  {compact ? "Add to Cart" : "Add"}
                 </>
               )}
             </Button>
