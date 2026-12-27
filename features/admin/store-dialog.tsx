@@ -1,5 +1,6 @@
 "use client"
 
+import { normalizePhoneDigits } from "@/lib/phone"
 import { useState, type FormEvent } from "react"
 import { useRouter } from "next/navigation"
 import { ImageIcon, Pencil, Plus } from "lucide-react"
@@ -65,7 +66,7 @@ function StoreForm({
       logoUrl: String(data.get("logoUrl") ?? "").trim(),
       description: String(data.get("description") ?? "").trim(),
       address: String(data.get("address") ?? "").trim(),
-      phone: String(data.get("phone") ?? "").trim(),
+      phone: normalizePhoneDigits(String(data.get("phone") ?? "").trim()),
     }
 
     const issues: typeof errors = {}

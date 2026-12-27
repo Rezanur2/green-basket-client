@@ -1,5 +1,6 @@
 "use client"
 
+import { normalizePhoneDigits } from "@/lib/phone"
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -345,7 +346,11 @@ export function CheckoutView({ basePath = "" }: { basePath?: string }) {
     void refreshCart()
   }, [isPending, accountKey, refreshCart])
 
-  const deliveryValues: DeliveryAddress = { name, phone, address }
+  const deliveryValues: DeliveryAddress = {
+    name,
+    phone: normalizePhoneDigits(phone),
+    address,
+  }
   const fieldErrors = validateDelivery(deliveryValues)
   const hasFieldErrors = Object.keys(fieldErrors).length > 0
 
@@ -415,7 +420,7 @@ export function CheckoutView({ basePath = "" }: { basePath?: string }) {
     } else {
       const trimmedDelivery: DeliveryAddress = {
         name: name.trim(),
-        phone: phone.trim(),
+        phone: deliveryValues.phone.trim(),
         address: address.trim(),
       }
 

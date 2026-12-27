@@ -1,5 +1,6 @@
 "use client"
 
+import { normalizePhoneDigits } from "@/lib/phone"
 import { useContext, useRef, useState, type FormEvent } from "react"
 import { LoaderCircle, Save } from "lucide-react"
 import { toast } from "sonner"
@@ -85,7 +86,7 @@ function ProfileForm({
     if (saveInFlight.current) return
     const changes = {
       name: draft.name.trim(),
-      phone: draft.phone.trim(),
+      phone: normalizePhoneDigits(draft.phone.trim()),
       image: draft.image.trim(),
       address: draft.address.trim(),
     }
