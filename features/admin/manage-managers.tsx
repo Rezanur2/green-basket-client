@@ -604,14 +604,14 @@ export function ManageManagers() {
                 onChange={(e) => handleSearchChange(e.target.value)}
                 aria-label="Search store managers by name or email"
                 placeholder="Search managers by name or email"
-                className="h-10 pr-9 pl-9 text-sm"
+                className="h-10 pr-9 pl-9 text-sm [&::-webkit-search-cancel-button]:hidden"
               />
               {searchQuery && (
                 <button
                   type="button"
                   aria-label="Clear search"
                   onClick={() => handleSearchChange("")}
-                  className="absolute inset-y-0 right-0 grid w-9 place-items-center rounded-lg text-muted-foreground hover:text-foreground"
+                  className="absolute inset-y-0 right-0 grid w-9 place-items-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <X className="size-4" />
                 </button>
