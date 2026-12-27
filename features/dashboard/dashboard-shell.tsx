@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  useContext,
   useEffect,
   useState,
   useSyncExternalStore,
@@ -29,6 +30,7 @@ import { CartButton } from "@/features/cart/cart-button"
 import Userinfo from "@/components/shared/Userinfo"
 import { DashboardSidebarFooter } from "@/features/dashboard/dashboard-sidebar-footer"
 import { DashboardSkeleton } from "@/features/dashboard/dashboard-skeleton"
+import { PendingCountContext, PendingCountProvider } from "./pending-count"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Sheet,
@@ -71,6 +73,7 @@ function isManagerOrdersPath(pathname: string) {
 
 function DashboardNavList({
   links,
+  collapsed = false,
   pathname,
   homeHref,
   storeLockReason,
@@ -78,12 +81,14 @@ function DashboardNavList({
   onNavigate,
 }: {
   links: DashboardNavItem[]
+  collapsed?: boolean
   pathname: string
   homeHref: string
   storeLockReason?: string
   allowExistingOrderFulfillment?: boolean
   onNavigate?: () => void
 }) {
+  const { count } = useContext(PendingCountContext)
   return (
     <nav
       aria-label="Dashboard navigation"
@@ -147,17 +152,29 @@ function DashboardNavList({
           )
         }
 
+        const pendingItem =
+          item.href === "/dashboard/manager/orders"
+            ? "order"
+            : item.href === "/dashboard/admin/managers"
+              ? "approval"
+              : null
+        const badgeCount = pendingItem ? count : null
+        const badgeLabel = badgeCount
+          ? `${item.label}, ${badgeCount} pending ${pendingItem}${badgeCount === 1 ? "" : "s"}`
+          : undefined
+
         return (
           <Link
             key={item.href}
-            title={item.label}
+            title={badgeLabel ?? item.label}
+            aria-label={badgeLabel}
             href={item.href}
             onClick={onNavigate}
             aria-current={isActive ? "page" : undefined}
             className={
               isActive
-                ? "flex items-center gap-3 rounded-lg bg-[#0C5935] px-3 py-2.5 text-sm font-semibold text-white shadow-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring dark:bg-[#0C5935] dark:text-white"
-                : "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-[#16351F] transition-colors hover:bg-[#D6ECD8] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring dark:text-[#E2F0E5] dark:hover:bg-[#1A3525]"
+                ? "relative flex items-center gap-3 rounded-lg bg-[#0C5935] px-3 py-2.5 text-sm font-semibold text-white shadow-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring dark:bg-[#0C5935] dark:text-white"
+                : "relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-[#16351F] transition-colors hover:bg-[#D6ECD8] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring dark:text-[#E2F0E5] dark:hover:bg-[#1A3525]"
             }
           >
             <Icon
@@ -169,6 +186,18 @@ function DashboardNavList({
               aria-hidden="true"
             />
             <span data-sidebar-label>{item.label}</span>
+            {badgeCount !== null && (
+              <span
+                aria-hidden="true"
+                className={`absolute grid place-items-center rounded-full font-semibold tabular-nums ${
+                  collapsed
+                    ? "top-0 right-0 h-3 min-w-3.5 px-1 text-[10px] leading-none"
+                    : "right-3 h-5 min-w-5 px-1.5 text-xs"
+                } ${isActive ? "bg-accent text-accent-foreground" : "bg-primary text-primary-foreground"}`}
+              >
+                {badgeCount > 99 ? "99+" : badgeCount}
+              </span>
+            )}
           </Link>
         )
       })}
@@ -518,7 +547,7 @@ export function DashboardShell({
 
   const showSidebar = !blockedContent || !!storeLockReason
 
-  return (
+  const dashboard = (
     <div className="flex min-h-svh flex-col bg-[#F8FAF5] text-foreground dark:bg-[#09150E]">
       <header className="sticky top-0 z-40 border-b border-[#CBE5D4] bg-[#E0F3E6]/95 backdrop-blur-sm dark:border-[#1E3B29] dark:bg-[#0D1E14]/95">
         <div className="flex h-16 items-center justify-between gap-1.5 px-2.5 sm:gap-3 sm:px-6">
@@ -619,6 +648,7 @@ export function DashboardShell({
             <div className="mb-4 min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
               <DashboardNavList
                 links={navLinks}
+                collapsed={!sidebarOpen}
                 pathname={pathname}
                 homeHref={homeHref}
                 storeLockReason={storeLockReason}
@@ -640,5 +670,14 @@ export function DashboardShell({
         </main>
       </div>
     </div>
+  )
+
+  return (
+    <PendingCountProvider
+      key={`${activeProfile.id}:${userRole}:${activeProfile.managerStatus}:${activeProfile.assignedStoreId}`}
+      profile={activeProfile}
+    >
+      {dashboard}
+    </PendingCountProvider>
   )
 }

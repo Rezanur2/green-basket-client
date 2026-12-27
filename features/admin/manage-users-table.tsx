@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useContext, useEffect, useState } from "react"
+import { PendingCountContext } from "@/features/dashboard/pending-count"
 import { useRouter } from "next/navigation"
 import { motion, useReducedMotion } from "motion/react"
 import { toast } from "sonner"
@@ -178,6 +179,7 @@ function getInitials(name: string) {
 }
 
 export function ManageUsersTable() {
+  const { refresh: refreshApprovals } = useContext(PendingCountContext)
   const router = useRouter()
   const prefersReducedMotion = useReducedMotion()
   const [users, setUsers] = useState<AdminUser[]>([])
@@ -314,6 +316,7 @@ export function ManageUsersTable() {
         description: `${user.name} is now ${formatRoleLabel(nextRole)}.`,
       })
       setReloadTick((n) => n + 1)
+      refreshApprovals()
     } catch {
       toast.error("Connection error", {
         description: "Unable to update user role right now.",

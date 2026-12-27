@@ -1,6 +1,7 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useContext, useEffect, useState } from "react"
+import { PendingCountContext } from "@/features/dashboard/pending-count"
 import { useRouter } from "next/navigation"
 import { motion, useReducedMotion } from "motion/react"
 import { toast } from "sonner"
@@ -141,6 +142,7 @@ function getInitials(name: string) {
 }
 
 export function ManageManagers() {
+  const { beginReport, invalidate } = useContext(PendingCountContext)
   const router = useRouter()
   const reduceMotion = useReducedMotion()
 
@@ -179,6 +181,8 @@ export function ManageManagers() {
     let ignore = false
 
     async function loadManagers() {
+      const report = beginReport()
+      let pending: number | null = null
       setLoading(true)
       setError("")
 
@@ -222,6 +226,7 @@ export function ManageManagers() {
         if (!ignore) {
           setManagers(Array.isArray(body.data) ? body.data : [])
           if (body.meta) {
+            if (body.success) pending = body.meta.counts?.pending ?? null
             setMeta(body.meta)
             const validTotalPages = Math.max(1, body.meta.totalPages)
             if (currentPage > validTotalPages) {
@@ -236,6 +241,7 @@ export function ManageManagers() {
         }
       } finally {
         if (!ignore) {
+          report(pending)
           setLoading(false)
         }
       }
@@ -245,7 +251,7 @@ export function ManageManagers() {
     return () => {
       ignore = true
     }
-  }, [reloadTick, debouncedSearch, statusFilter, currentPage, router])
+  }, [reloadTick, debouncedSearch, statusFilter, currentPage, router, beginReport])
 
   async function loadAllActiveStores() {
     setLoadingStores(true)
@@ -413,6 +419,7 @@ export function ManageManagers() {
         }
       )
       setStatusTarget(null)
+      invalidate()
       setReloadTick((n) => n + 1)
     } catch {
       toast.error("Connection error", {

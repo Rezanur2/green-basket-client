@@ -25,6 +25,7 @@ import {
   type ManagerAnalytics,
 } from "./manager-analytics"
 import { AssignedStoreContext } from "@/features/dashboard/dashboard-shell"
+import { PendingCountContext } from "@/features/dashboard/pending-count"
 import { InventoryHealth, SalesSummary } from "./overview-charts"
 
 const metrics = [
@@ -46,6 +47,7 @@ export function ManagerOverview() {
 }
 
 function StoreOverview({ storeName }: { storeName: string }) {
+  const { beginReport } = useContext(PendingCountContext)
   const [analytics, setAnalytics] = useState<ManagerAnalytics | null>(null)
   const [status, setStatus] = useState<"loading" | "ready" | "failed">(
     "loading"
@@ -61,17 +63,25 @@ function StoreOverview({ storeName }: { storeName: string }) {
 
   useEffect(() => {
     const controller = new AbortController()
+    const report = beginReport()
     fetchManagerAnalytics(controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return
+        // The overview's pending metric also includes orders already in progress.
+        const pending = Array.isArray(data.orderStatusSeries)
+          ? data.orderStatusSeries.find((item) => item.status === "PENDING")
+          : null
+        report(pending?.count ?? null)
         setAnalytics(data)
         setStatus("ready")
       })
       .catch(() => {
-        if (!controller.signal.aborted) setStatus("failed")
+        if (controller.signal.aborted) return
+        report(null)
+        setStatus("failed")
       })
     return () => controller.abort()
-  }, [attempt])
+  }, [attempt, beginReport])
 
   return (
     <div className="@container space-y-5 sm:space-y-6">

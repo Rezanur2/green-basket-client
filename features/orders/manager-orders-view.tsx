@@ -1,6 +1,6 @@
 "use client"
 
-import { useContext, useEffect, useRef, useState } from "react"
+import { useCallback, useContext, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import {
   AlertCircle,
@@ -47,6 +47,7 @@ import { OrderItemImage } from "./order-item-image"
 import { useOrderList } from "./use-order-list"
 import { Skeleton } from "@/components/ui/skeleton"
 import { AssignedStoreContext } from "@/features/dashboard/dashboard-shell"
+import { PendingCountContext } from "@/features/dashboard/pending-count"
 import { showCancellationFeedback } from "@/features/orders/cancel-order-dialog"
 import {
   fetchManagerOrders,
@@ -96,13 +97,50 @@ function canManagerCancelOrder(order: ManagerOrderListItem) {
 }
 
 export function ManagerOrdersView() {
+  const { refresh: refreshPending, beginReport, invalidate } = useContext(PendingCountContext)
   const assignedStore = useContext(AssignedStoreContext)
+  const storeId = assignedStore?.id
   const storeName = assignedStore?.name
   const storeIsActive = assignedStore?.isActive
+  const needsPendingRefresh = useRef(false)
+
+  const loadOrders = useCallback(async (query: Parameters<typeof fetchManagerOrders>[0]) => {
+    // Use the actual reload query, even if filters changed during a mutation.
+    if (query.status !== "PENDING" || query.search) {
+      if (needsPendingRefresh.current) {
+        needsPendingRefresh.current = false
+        refreshPending()
+      }
+      return fetchManagerOrders(query)
+    }
+
+    // A cancelled Pending request leaves the next query responsible for the count.
+    needsPendingRefresh.current = true
+    const report = beginReport()
+    let pending: number | null = null
+    try {
+      const result = await fetchManagerOrders(query)
+      if (result.orders[0]?.storeId === storeId) pending = result.meta.total
+      return result
+    } finally {
+      if (!query.signal?.aborted) {
+        needsPendingRefresh.current = false
+        report(pending)
+      }
+    }
+  }, [storeId, beginReport, refreshPending])
+
   const {
     orders, meta, statusFilter, searchQuery, searchInput, setSearchInput,
-    isLoading, error, changeStatus, resetFilters, changePage, refreshOrders,
-  } = useOrderList(fetchManagerOrders)
+    isLoading, error, changeStatus, resetFilters, changePage, refreshOrders: reloadOrders,
+  } = useOrderList(loadOrders)
+
+  function refreshOrders() {
+    invalidate()
+    needsPendingRefresh.current = true
+    reloadOrders()
+  }
+
   const hasActiveFilters = Boolean(statusFilter || searchQuery)
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null)
 
