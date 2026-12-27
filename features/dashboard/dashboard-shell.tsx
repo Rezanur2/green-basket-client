@@ -626,9 +626,9 @@ export function DashboardShell({
             id="dashboard-sidebar"
             aria-label={badgeLabel + " sidebar"}
             data-collapsed={!sidebarOpen}
-            className="sticky top-16 hidden h-[calc(100svh-4rem)] w-64 shrink-0 flex-col overflow-x-hidden overflow-y-auto border-r border-[#D1E5D2] bg-[#E8F4E7] p-4 whitespace-nowrap transition-[width] duration-300 ease-in-out **:data-sidebar-label:transition-opacity **:data-sidebar-label:delay-150 **:data-sidebar-label:duration-150 data-[collapsed=true]:w-18.5 data-[collapsed=true]:**:data-sidebar-label:opacity-0 data-[collapsed=true]:**:data-sidebar-label:delay-0 motion-reduce:transition-none motion-reduce:**:data-sidebar-label:transition-none lg:flex dark:border-[#1E3B29] dark:bg-[#112419]"
+            className="sticky top-16 hidden h-[calc(100svh-4rem)] w-64 shrink-0 flex-col overflow-x-hidden overflow-y-auto border-r border-[#D1E5D2] bg-[#E8F4E7] px-4 py-2.5 whitespace-nowrap transition-[width] duration-300 ease-in-out **:data-sidebar-label:transition-opacity **:data-sidebar-label:delay-150 **:data-sidebar-label:duration-150 data-[collapsed=true]:w-18.5 data-[collapsed=true]:**:data-sidebar-label:opacity-0 data-[collapsed=true]:**:data-sidebar-label:delay-0 motion-reduce:transition-none motion-reduce:**:data-sidebar-label:transition-none lg:flex dark:border-[#1E3B29] dark:bg-[#112419]"
           >
-            <div className="mb-3 flex items-center border-b border-[#D1E5D2] pb-3 dark:border-[#1E3B29]">
+            <div className="mb-2 flex items-center border-b border-[#D1E5D2] pb-2 dark:border-[#1E3B29]">
               <span
                 data-sidebar-label
                 className={`${sidebarTitleClass} min-w-0 flex-1 overflow-hidden indent-3`}
@@ -650,7 +650,7 @@ export function DashboardShell({
                 )}
               </button>
             </div>
-            <div className="mb-4 min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+            <div className={`mb-2 min-h-0 flex-1 overflow-x-hidden overflow-y-auto ${sidebarOpen ? "" : "-mr-4 [&>nav]:w-10"}`}>
               <DashboardNavList
                 links={navLinks}
                 collapsed={!sidebarOpen}

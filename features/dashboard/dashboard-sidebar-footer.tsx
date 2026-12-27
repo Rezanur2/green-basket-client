@@ -36,9 +36,6 @@ export function DashboardSidebarFooter({
   }
 
   const displayName = user.name?.trim() || user.email || "Account"
-  const avatarTooltip = user.email
-    ? `${displayName} (${user.email})`
-    : displayName
   const initials = displayName
     .split(/\s+/)
     .slice(0, 2)
@@ -46,7 +43,7 @@ export function DashboardSidebarFooter({
     .join("")
 
   return (
-    <div className="mt-auto flex shrink-0 flex-col gap-1 border-t border-[#D1E5D2] pt-3 dark:border-[#1E3B29]">
+    <div className="mt-auto flex shrink-0 flex-col gap-1 border-t border-[#D1E5D2] pt-2 dark:border-[#1E3B29]">
       <Link
         href={profileHref}
         title="My Profile"
@@ -78,30 +75,29 @@ export function DashboardSidebarFooter({
         <span data-sidebar-label>Back to Home</span>
       </Link>
 
-      <div
-        className={`mt-2 flex border-t border-[#D1E5D2] pt-3 dark:border-[#1E3B29] ${
-          collapsed
-            ? "flex-col items-center gap-2"
-            : "items-center justify-between gap-2.5"
-        }`}
-      >
-        <div
-          title={collapsed ? avatarTooltip : undefined}
-          className={
-            collapsed
-              ? "flex items-center justify-center"
-              : "flex min-w-0 flex-1 items-center gap-2.5"
-          }
-        >
-          <Avatar className="size-9 shrink-0">
-            <AvatarImage
-              src={user.image || undefined}
-              alt={displayName}
-              referrerPolicy="no-referrer"
-            />
-            <AvatarFallback>{initials || "U"}</AvatarFallback>
-          </Avatar>
-          {!collapsed && (
+      {collapsed ? (
+        <div className="flex justify-center pt-0.5">
+          <button
+            type="button"
+            onClick={handleLogout}
+            aria-label="Logout"
+            title="Logout"
+            className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#16351F] transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring dark:text-[#E2F0E5] dark:hover:bg-destructive/20 dark:hover:text-red-300"
+          >
+            <LogOut className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+      ) : (
+        <div className="mt-1.5 flex items-center justify-between gap-2.5 border-t border-[#D1E5D2] pt-2 dark:border-[#1E3B29]">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <Avatar className="size-9 shrink-0">
+              <AvatarImage
+                src={user.image || undefined}
+                alt={displayName}
+                referrerPolicy="no-referrer"
+              />
+              <AvatarFallback>{initials || "U"}</AvatarFallback>
+            </Avatar>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-[#16351F] dark:text-[#E2F0E5]">
                 {displayName}
@@ -112,19 +108,19 @@ export function DashboardSidebarFooter({
                 </p>
               )}
             </div>
-          )}
-        </div>
+          </div>
 
-        <button
-          type="button"
-          onClick={handleLogout}
-          aria-label="Logout"
-          title="Logout"
-          className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#16351F] transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring dark:text-[#E2F0E5] dark:hover:bg-destructive/20 dark:hover:text-red-300"
-        >
-          <LogOut className="size-4" aria-hidden="true" />
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            aria-label="Logout"
+            title="Logout"
+            className="inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[#16351F] transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-2 focus-visible:outline-ring dark:text-[#E2F0E5] dark:hover:bg-destructive/20 dark:hover:text-red-300"
+          >
+            <LogOut className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </div>
   )
 }
