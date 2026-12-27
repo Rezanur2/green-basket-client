@@ -8,7 +8,7 @@ export function CartButton({ href, cartCount }: { href?: string; cartCount?: num
   const { totalQty, setDrawerOpen } = useCart()
   const count = cartCount ?? totalQty
   const label = `Shopping cart, ${count} items`
-  const className = "inline-flex h-10 items-center gap-2 rounded-full px-2 text-sm font-semibold text-foreground transition-colors hover:bg-[#CBE8D2] hover:text-secondary dark:hover:text-accent dark:hover:bg-muted active:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+  const className = "inline-flex h-10 items-center gap-1 rounded-full px-1.5 text-sm font-semibold text-foreground transition-colors hover:bg-[#CBE8D2] hover:text-secondary dark:hover:text-accent dark:hover:bg-muted active:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-[375px]:gap-2 min-[375px]:px-2"
   const content = (
     <>
       <ShoppingCart className="size-4 text-secondary dark:text-accent" aria-hidden="true" />

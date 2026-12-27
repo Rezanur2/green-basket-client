@@ -8,6 +8,7 @@ import { Menu } from "lucide-react"
 import { authClient } from "@/lib/auth-client"
 import { CartButton } from "@/features/cart/cart-button"
 import { Logo } from "@/components/shared/logo"
+import { ThemeToggle } from "@/components/shared/theme-toggle"
 import {
   Sheet,
   SheetContent,
@@ -45,7 +46,7 @@ export function Navbar({ cartCount }: NavbarProps) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-secondary/10 bg-linear-to-r from-[#E0F3E6] via-[#FAFCF5] to-[#EFF7DA] dark:border-border dark:from-background dark:via-background dark:to-background">
-      <div className="mx-auto flex h-15 max-w-7xl items-center justify-between gap-2 px-4 min-[375px]:px-5 sm:h-17 sm:px-8 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-12">
+      <div className="mx-auto flex h-15 max-w-7xl items-center justify-between gap-1.5 px-2.5 min-[375px]:gap-2 min-[375px]:px-5 sm:h-17 sm:px-8 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:px-12">
         <Link
           href="/"
           className="flex shrink-0 items-center justify-self-start rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -84,17 +85,19 @@ export function Navbar({ cartCount }: NavbarProps) {
           )}
         </nav>
 
-        <div className="flex items-center justify-self-end gap-2 sm:gap-3">
+        <div className="flex items-center justify-self-end gap-1 min-[375px]:gap-2 sm:gap-3">
           {showCart && (
             <CartButton href={isCustomer ? undefined : "/cart"} cartCount={cartCount} />
           )}
+
+          <ThemeToggle />
 
           <Userinfo variant="desktop" />
 
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger
               aria-label="Open navigation menu"
-              className={`inline-flex h-10 w-10 items-center justify-center rounded-md border border-[#C5C7C3] dark:border-input bg-card text-foreground transition-colors hover:bg-muted active:bg-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${isCustomer ? "lg:hidden" : "md:hidden"}`}
+              className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-secondary/15 text-secondary transition-colors hover:border-secondary/30 hover:bg-[#CBE8D2] hover:text-secondary active:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-[375px]:h-10 min-[375px]:w-10 dark:border-border dark:text-accent dark:hover:border-accent/40 dark:hover:bg-muted dark:hover:text-accent ${isCustomer ? "lg:hidden" : "md:hidden"}`}
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </SheetTrigger>
