@@ -2,12 +2,16 @@ import Link from "next/link"
 
 import { Logo } from "@/components/shared/logo"
 
-const QUICK_LINKS = [
+const SHOP_LINKS = [
   { href: "/", label: "Home" },
-  { href: "/shop", label: "Shop" },
+  { href: "/shop", label: "All Products" },
   { href: "/#categories", label: "Categories" },
-  { href: "/#featured-products", label: "Featured Products" },
   { href: "/#special-offers", label: "Special Offers" },
+]
+
+const EXPLORE_LINKS = [
+  { href: "/#featured-products", label: "Featured Products" },
+  { href: "/#featured-stores", label: "Local Stores" },
   { href: "/#why-greenbasket", label: "Why GreenBasket" },
   { href: "/#how-it-works", label: "How It Works" },
 ]
@@ -18,7 +22,7 @@ export function Footer() {
   return (
     <footer className="border-t border-secondary-foreground/10 bg-secondary text-secondary-foreground">
       <div className="mx-auto max-w-7xl px-4 py-8 min-[375px]:px-5 sm:px-8 sm:py-10 lg:px-12">
-        <div className="grid grid-cols-2 gap-x-5 gap-y-7 border-b border-secondary-foreground/20 pb-7 md:grid-cols-[2fr_1fr_1fr] md:gap-x-8 md:pb-9">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-7 border-b border-secondary-foreground/20 pb-7 md:grid-cols-[2fr_1fr_1.25fr_1fr] md:gap-x-6 md:pb-9 lg:gap-x-10">
           <div className="col-span-2 flex flex-col gap-3 md:col-span-1">
             <Link
               href="/"
@@ -31,27 +35,32 @@ export function Footer() {
             </p>
           </div>
 
-          <nav aria-labelledby="footer-quick-links" className="flex flex-col gap-3">
-            <h2 id="footer-quick-links" className="text-xs font-semibold tracking-wider text-accent uppercase">
-              Quick Links
-            </h2>
-            <ul className="flex flex-col gap-2">
-              {QUICK_LINKS.map((item) => (
-                <li key={item.label}>
-                  <Link
-                    href={item.href}
-                    className="inline-block py-0.5 text-sm text-secondary-foreground/85 underline-offset-4 hover:text-secondary-foreground hover:underline focus-visible:outline-none focus-visible:underline"
-                  >
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          {[
+            { title: "Shop", links: SHOP_LINKS },
+            { title: "Explore", links: EXPLORE_LINKS },
+          ].map(({ title, links }) => (
+            <nav key={title} aria-label={title}>
+              <h2 className="mb-2 text-sm font-semibold tracking-wide text-accent">
+                {title}
+              </h2>
+              <ul>
+                {links.map(({ href, label }) => (
+                  <li key={href}>
+                    <Link
+                      href={href}
+                      className="inline-block rounded-sm py-2 text-sm text-secondary-foreground/90 underline-offset-4 hover:text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    >
+                      {label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
 
-          <div className="flex flex-col gap-3">
-            <h2 className="text-xs font-semibold tracking-wider text-accent uppercase">
-              Follow Us
+          <div className="col-span-2 flex flex-col gap-3 md:col-span-1">
+            <h2 className="text-sm font-semibold tracking-wide text-accent">
+              Connect
             </h2>
             <div className="flex flex-wrap items-center gap-2">
               <a

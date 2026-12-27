@@ -27,7 +27,7 @@ export function ShoppingInvitation() {
             </p>
             <h2
               id="shopping-assistant"
-              className="mt-4 max-w-md font-display text-3xl font-semibold tracking-tight text-balance sm:text-4xl"
+              className="mt-4 max-w-md font-display text-2xl font-semibold tracking-tight text-balance sm:text-3xl lg:text-4xl"
             >
               Plan a week of meals and fill your basket
             </h2>
@@ -79,7 +79,7 @@ export function ShoppingInvitation() {
       >
         <h2
           id="start-shopping"
-          className="mx-auto max-w-2xl font-display text-3xl font-semibold tracking-tight text-balance sm:text-4xl"
+          className="mx-auto max-w-2xl font-display text-2xl font-semibold tracking-tight text-balance sm:text-3xl lg:text-4xl"
         >
           Ready to fill your table with better groceries?
         </h2>

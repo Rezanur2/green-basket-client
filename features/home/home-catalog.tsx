@@ -2,27 +2,61 @@
 
 import Image from "next/image"
 import Link from "next/link"
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { ArrowRight, ShoppingBasket } from "lucide-react"
 import {
   ProductCard,
   ProductCardSkeleton,
   type ShopProduct,
 } from "@/components/shared/product-card"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { HomeSection } from "./home-section"
 
-type CatalogProduct = ShopProduct & { categoryId: string; storeId: string }
+type CatalogProduct = ShopProduct & {
+  categoryId: string
+  storeId: string
+  storeLogoUrl?: string
+}
 
 interface ActiveCategory {
   id: string
   name: string
+  slug: string
   imageUrl?: string
+}
+
+const categoryFallbacks: Record<string, string> = {
+  beverages: "/images/hero/KitchenSpread.png",
+  "cooking-essentials": "/images/hero/RusticPantryStaples.png",
 }
 
 const productGrid =
   "grid auto-rows-fr gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 motion-safe:[&_article_:is(button,a)]:transition-transform motion-safe:[&_article_:is(button,a):hover]:-translate-y-0.5"
-const categoryGrid = "grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4"
+const categoryGrid = "grid auto-rows-fr grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4"
+
+function CategoryCover({ slug, imageUrl }: ActiveCategory) {
+  const [failed, setFailed] = useState(false)
+  const src = imageUrl || categoryFallbacks[slug]
+
+  return (
+    <div className="relative grid aspect-5/3 place-items-center overflow-hidden bg-white">
+      {src && !failed ? (
+        <Image
+          src={src}
+          fill
+          unoptimized={!!imageUrl}
+          sizes="(min-width: 1024px) 25vw, 50vw"
+          alt=""
+          onError={() => setFailed(true)}
+          className="object-contain p-3 motion-safe:transition-transform motion-safe:group-hover:scale-105"
+        />
+      ) : (
+        <ShoppingBasket className="size-10 text-muted-foreground" aria-hidden="true" />
+      )}
+    </div>
+  )
+}
 
 async function fetchJsonData<T>(
   path: string,
@@ -42,6 +76,7 @@ export function HomeCatalog({ children }: { children: ReactNode }) {
   const [offers, setOffers] = useState<CatalogProduct[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const pendingAnchor = useRef<HTMLElement | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -50,7 +85,7 @@ export function HomeCatalog({ children }: { children: ReactNode }) {
     async function loadHomeSections() {
       const [activeCategories, featuredProducts, offerProducts] =
         await Promise.all([
-          fetchJsonData<{ id: string; name: string }>(
+          fetchJsonData<ActiveCategory>(
             "/api/v1/categories",
             signal
           ),
@@ -96,10 +131,19 @@ export function HomeCatalog({ children }: { children: ReactNode }) {
       }
 
       if (!signal.aborted) {
+        // Only preserve an anchor that is still aligned before the grids resize.
+        const { hash } = window.location
+        const target = hash && document.getElementById(hash.slice(1))
+        if (target) {
+          const margin = parseFloat(getComputedStyle(target).scrollMarginTop)
+          if (Math.abs(target.getBoundingClientRect().top - margin) <= 1) {
+            pendingAnchor.current = target
+          }
+        }
+
         setCategories(
           topCategories.map((category) => ({
-            id: category.id,
-            name: category.name,
+            ...category,
             imageUrl: coverMap.get(category.id),
           }))
         )
@@ -115,11 +159,23 @@ export function HomeCatalog({ children }: { children: ReactNode }) {
     return () => controller.abort()
   }, [attempt])
 
+  useLayoutEffect(() => {
+    const target = pendingAnchor.current
+    pendingAnchor.current = null
+    if (target?.isConnected && target.id === window.location.hash.slice(1)) {
+      target.scrollIntoView({ behavior: "instant" })
+    }
+  }, [featured])
+
   const available = featured?.filter((product) => product.stock > 0) ?? []
-  const stores = new Map<string, { name: string; categories: Set<string> }>()
+  const stores = new Map<
+    string,
+    { name: string; logoUrl?: string; categories: Set<string> }
+  >()
   for (const product of available) {
     const store = stores.get(product.storeId) ?? {
       name: product.storeName,
+      logoUrl: product.storeLogoUrl,
       categories: new Set<string>(),
     }
     store.categories.add(product.categoryName)
@@ -192,29 +248,15 @@ export function HomeCatalog({ children }: { children: ReactNode }) {
           </p>
         ) : (
           <div className={categoryGrid}>
-            {categories.map(({ id, name, imageUrl }) => (
+            {categories.map((category) => (
               <Link
-                key={id}
-                href={`/shop?categoryId=${id}`}
-                className="group flex flex-col overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md"
+                key={category.id}
+                href={`/shop?categoryId=${category.id}`}
+                className="group flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                <div className="relative aspect-5/3 overflow-hidden bg-white">
-                  {imageUrl ? (
-                    <Image
-                      src={imageUrl}
-                      fill
-                      unoptimized
-                      alt=""
-                      className="object-contain p-3 motion-safe:transition-transform motion-safe:group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className="grid size-full place-items-center text-muted-foreground/40">
-                      <ShoppingBasket className="size-10" aria-hidden="true" />
-                    </div>
-                  )}
-                </div>
+                <CategoryCover {...category} />
                 <div className="flex flex-1 items-center justify-between gap-2 bg-primary/5 p-3 text-sm font-semibold wrap-anywhere sm:p-4 sm:text-base">
-                  {name}
+                  {category.name}
                   <ArrowRight
                     className="size-4 shrink-0 text-secondary motion-safe:transition-transform motion-safe:group-hover:translate-x-1 dark:text-primary"
                     aria-hidden="true"
@@ -285,17 +327,17 @@ export function HomeCatalog({ children }: { children: ReactNode }) {
                   className="group flex min-w-0 flex-col rounded-xl border bg-card p-5 shadow-xs transition-shadow hover:shadow-md"
                 >
                   <div className="flex items-center gap-3">
-                    <span
-                      aria-hidden="true"
-                      className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-sm font-semibold text-accent"
-                    >
-                      {store.name
-                        .split(/\s+/)
-                        .slice(0, 2)
-                        .map((word) => word[0])
-                        .join("")
-                        .toUpperCase()}
-                    </span>
+                    <Avatar className="size-10" aria-hidden="true">
+                      <AvatarImage src={store.logoUrl || undefined} alt="" />
+                      <AvatarFallback className="bg-secondary text-sm text-accent">
+                        {store.name
+                          .split(/\s+/)
+                          .slice(0, 2)
+                          .map((word) => word[0])
+                          .join("")
+                          .toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
                     <h3 className="font-display text-xl font-semibold wrap-anywhere">
                       {store.name}
                     </h3>
