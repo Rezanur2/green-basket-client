@@ -28,6 +28,7 @@ import { ThemeToggle } from "@/components/shared/theme-toggle"
 import { CartButton } from "@/features/cart/cart-button"
 import Userinfo from "@/components/shared/Userinfo"
 import { DashboardSidebarFooter } from "@/features/dashboard/dashboard-sidebar-footer"
+import { DashboardSkeleton } from "@/features/dashboard/dashboard-skeleton"
 import { Button, buttonVariants } from "@/components/ui/button"
 import {
   Sheet,
@@ -349,16 +350,7 @@ export function DashboardShell({
     user?.id && liveProfile?.id === user.id ? liveProfile : null
 
   if (isPending || !user || loadingProfile) {
-    return (
-      <div className="flex min-h-svh flex-col bg-background text-foreground">
-        <div className="h-16 border-b border-border bg-card px-6 py-4">
-          <div className="h-8 w-40 animate-pulse rounded-md bg-muted" />
-        </div>
-        <div className="flex-1 p-6">
-          <div className="h-40 w-full animate-pulse rounded-xl bg-muted" />
-        </div>
-      </div>
-    )
+    return <DashboardSkeleton sidebarOpen={sidebarOpen} />
   }
 
   if (profileError) {
@@ -400,16 +392,7 @@ export function DashboardShell({
   }
 
   if (!activeProfile) {
-    return (
-      <div className="flex min-h-svh flex-col bg-background text-foreground">
-        <div className="h-16 border-b border-border bg-card px-6 py-4">
-          <div className="h-8 w-40 animate-pulse rounded-md bg-muted" />
-        </div>
-        <div className="flex-1 p-6">
-          <div className="h-40 w-full animate-pulse rounded-xl bg-muted" />
-        </div>
-      </div>
-    )
+    return <DashboardSkeleton sidebarOpen={sidebarOpen} />
   }
 
   const userRole = activeProfile.role
