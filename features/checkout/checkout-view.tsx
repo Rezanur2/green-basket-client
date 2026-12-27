@@ -275,6 +275,11 @@ export function CheckoutView({ basePath = "" }: { basePath?: string }) {
 
   const accountKeyRef = useRef<string | null>(accountKey)
   const accountGenerationRef = useRef(0)
+  const editedFieldsRef = useRef<Record<keyof DeliveryAddress, boolean>>({
+    name: false,
+    phone: false,
+    address: false,
+  })
   const submittingRef = useRef(false)
   const reconcilingRef = useRef(false)
   const revalidatedRef = useRef(false)
@@ -304,6 +309,7 @@ export function CheckoutView({ basePath = "" }: { basePath?: string }) {
 
     if (accountChanged) {
       accountGenerationRef.current += 1
+      editedFieldsRef.current = { name: false, phone: false, address: false }
       submittingRef.current = false
       reconcilingRef.current = false
       revalidatedRef.current = false
@@ -318,6 +324,7 @@ export function CheckoutView({ basePath = "" }: { basePath?: string }) {
       if (!stored) return
 
       if (stored.payload) {
+        editedFieldsRef.current = { name: true, phone: true, address: true }
         setPendingRetryPayload(stored.payload)
         setName(stored.payload.delivery.name)
         setPhone(stored.payload.delivery.phone)
@@ -333,6 +340,74 @@ export function CheckoutView({ basePath = "" }: { basePath?: string }) {
       ignore = true
     }
   }, [accountKey])
+
+  useEffect(() => {
+    if (isPending || !accountKey) return
+
+    const requestAccountKey = accountKey
+    const requestGeneration = accountGenerationRef.current
+    const controller = new AbortController()
+
+    async function prefillFromProfile() {
+      try {
+        const res = await fetch("/api/v1/users/me", {
+          credentials: "include",
+          cache: "no-store",
+          signal: controller.signal,
+        })
+        if (!res.ok) return
+
+        const body = (await res.json()) as {
+          success?: boolean
+          data?: {
+            id?: string
+            name?: string | null
+            phone?: string | null
+            address?: string | null
+          }
+        }
+
+        const profile = body.data
+        if (!body.success || !profile) return
+        if (controller.signal.aborted) return
+        if (
+          accountKeyRef.current !== requestAccountKey ||
+          accountGenerationRef.current !== requestGeneration
+        ) {
+          return
+        }
+        if (profile.id !== requestAccountKey) return
+        if (readPendingCheckout(requestAccountKey)?.payload) return
+
+        const profileName =
+          typeof profile.name === "string" ? profile.name.trim() : ""
+        const profilePhone =
+          typeof profile.phone === "string"
+            ? normalizePhoneDigits(profile.phone.trim())
+            : ""
+        const profileAddress =
+          typeof profile.address === "string" ? profile.address.trim() : ""
+
+        if (!editedFieldsRef.current.name && profileName) {
+          setName(profileName)
+        }
+        if (!editedFieldsRef.current.phone && profilePhone) {
+          setPhone((prev) => (prev ? prev : profilePhone))
+        }
+        if (!editedFieldsRef.current.address && profileAddress) {
+          setAddress((prev) => (prev ? prev : profileAddress))
+        }
+      } catch {
+        // Profile prefill failure must not block manual checkout.
+      }
+    }
+
+    void prefillFromProfile()
+
+    return () => {
+      controller.abort()
+    }
+  }, [isPending, accountKey])
 
   useEffect(() => {
     if (!isPending && !user) {
@@ -1083,7 +1158,10 @@ export function CheckoutView({ basePath = "" }: { basePath?: string }) {
                         autoComplete="name"
                         disabled={isCheckoutLocked}
                         value={name}
-                        onChange={(event) => setName(event.target.value)}
+                        onChange={(event) => {
+                          editedFieldsRef.current.name = true
+                          setName(event.target.value)
+                        }}
                         onBlur={() =>
                           setTouched((prev) => ({ ...prev, name: true }))
                         }
@@ -1118,7 +1196,10 @@ export function CheckoutView({ basePath = "" }: { basePath?: string }) {
                         autoComplete="tel"
                         disabled={isCheckoutLocked}
                         value={phone}
-                        onChange={(event) => setPhone(event.target.value)}
+                        onChange={(event) => {
+                          editedFieldsRef.current.phone = true
+                          setPhone(event.target.value)
+                        }}
                         onBlur={() =>
                           setTouched((prev) => ({ ...prev, phone: true }))
                         }
@@ -1154,7 +1235,10 @@ export function CheckoutView({ basePath = "" }: { basePath?: string }) {
                       rows={3}
                       disabled={isCheckoutLocked}
                       value={address}
-                      onChange={(event) => setAddress(event.target.value)}
+                      onChange={(event) => {
+                        editedFieldsRef.current.address = true
+                        setAddress(event.target.value)
+                      }}
                       onBlur={() =>
                         setTouched((prev) => ({ ...prev, address: true }))
                       }
