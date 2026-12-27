@@ -245,7 +245,7 @@ function StatusGateCard({
               className: "h-10 px-4",
             })}
           >
-            Back to Store
+            Back to Home
           </Link>
         )}
       </div>
@@ -412,7 +412,7 @@ export function DashboardShell({
                 className: "h-10 px-4",
               })}
             >
-              Back to Store
+              Back to Home
             </Link>
           </div>
         </div>
@@ -454,7 +454,7 @@ export function DashboardShell({
                 className: "h-10 px-4",
               })}
             >
-              Back to Store
+              Back to Home
             </Link>
           </div>
         </div>
@@ -582,6 +582,11 @@ export function DashboardShell({
                   <DashboardSidebarFooter
                     profileHref={profileHref}
                     isProfile={isProfile}
+                    user={{
+                      name: activeProfile.name,
+                      email: activeProfile.email,
+                      image: activeProfile.image,
+                    }}
                     onNavigate={() => setMobileOpen(false)}
                   />
                 </SheetContent>
@@ -655,7 +660,16 @@ export function DashboardShell({
                 allowExistingOrderFulfillment={allowExistingOrderFulfillment}
               />
             </div>
-            <DashboardSidebarFooter profileHref={profileHref} isProfile={isProfile} />
+            <DashboardSidebarFooter
+              profileHref={profileHref}
+              isProfile={isProfile}
+              collapsed={!sidebarOpen}
+              user={{
+                name: activeProfile.name,
+                email: activeProfile.email,
+                image: activeProfile.image,
+              }}
+            />
           </aside>
         )}
 
