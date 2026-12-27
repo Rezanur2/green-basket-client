@@ -1,27 +1,24 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import {
   ArrowRight,
   Leaf,
   LoaderCircle,
+  Minus,
   RefreshCw,
   Send,
+  X,
 } from "lucide-react"
 
 import { stockStatus } from "@/components/shared/product-card"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
 import { formatBdtMinor } from "@/features/orders/order-formatters"
-import {
-  askAssistant,
-  messageLimit,
-  type Exchange,
-  type SuggestedProduct,
-} from "./assistant-api"
-
+import { messageLimit, type SuggestedProduct } from "./assistant-api"
+import { useAssistant } from "./assistant-context"
 import { starters } from "./starters"
 
 function ProductLink({ product }: { product: SuggestedProduct }) {
@@ -58,98 +55,168 @@ function ProductLink({ product }: { product: SuggestedProduct }) {
   )
 }
 
-export function GroceryAssistant({ starter }: { starter?: string }) {
-  const [draft, setDraft] = useState(
-    () => starters.find((item) => item.id === starter)?.question ?? ""
-  )
-  const [exchanges, setExchanges] = useState<Exchange[]>([])
-  const [pending, setPending] = useState("")
-  const [error, setError] = useState("")
-  const request = useRef<AbortController | null>(null)
-  const latest = useRef<HTMLDivElement>(null)
-  const loading = Boolean(pending && !error)
+interface GroceryAssistantProps {
+  starter?: string
+  variant?: "page" | "floating"
+  onMinimize?: () => void
+  onClose?: () => void
+}
 
-  useEffect(() => () => request.current?.abort(), [])
+export function GroceryAssistant({
+  starter,
+  variant = "page",
+  onMinimize,
+  onClose,
+}: GroceryAssistantProps) {
+  const {
+    draft,
+    setDraft,
+    exchanges,
+    pending,
+    error,
+    loading,
+    send,
+  } = useAssistant()
+
+  const latest = useRef<HTMLDivElement>(null)
+  const appliedStarterRef = useRef<string | undefined>(undefined)
+
+  useEffect(() => {
+    if (!starter || starter === appliedStarterRef.current) return
+    appliedStarterRef.current = starter
+    const starterQuestion = starters.find((item) => item.id === starter)?.question
+    if (starterQuestion && !draft && !exchanges.length && !pending) {
+      setDraft(starterQuestion)
+    }
+  }, [starter, draft, exchanges.length, pending, setDraft])
 
   useEffect(() => {
     latest.current?.scrollIntoView({ block: "nearest" })
   }, [pending, error, exchanges])
 
-  async function send(question: string) {
-    const message = question.trim()
-    if (!message || request.current) return
-    const controller = new AbortController()
-    request.current = controller
-    setPending(message)
-    if (question !== pending) setDraft("")
-    setError("")
-    try {
-      const exchange = await askAssistant(message, exchanges, controller.signal)
-      if (controller.signal.aborted) return
-      setExchanges((previous) => [...previous, exchange])
-      setPending("")
-    } catch (cause) {
-      if (!controller.signal.aborted) {
-        setError(
-          cause instanceof Error
-            ? cause.message
-            : "Unable to get an answer. Please retry."
-        )
-      }
-    } finally {
-      request.current = null
-    }
-  }
+  const isFloating = variant === "floating"
 
   return (
     <section
-      aria-labelledby="assistant-title"
-      className="mx-auto flex h-[calc(100dvh-6rem)] min-h-96 max-w-5xl flex-col overflow-hidden rounded-2xl border bg-card shadow-xs sm:h-[calc(100dvh-7rem)] lg:h-[calc(100dvh-8rem)]"
+      aria-labelledby={isFloating ? "floating-assistant-title" : "assistant-title"}
+      className={
+        isFloating
+          ? "flex h-full min-h-0 flex-col overflow-hidden bg-card"
+          : "mx-auto flex h-[calc(100dvh-6rem)] min-h-96 max-w-5xl flex-col overflow-hidden rounded-2xl border bg-card shadow-xs sm:h-[calc(100dvh-7rem)] lg:h-[calc(100dvh-8rem)]"
+      }
     >
-      <header className="flex items-center gap-3 border-b bg-primary/5 p-4 sm:px-6">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-accent">
-          <Leaf aria-hidden="true" className="size-5" />
-        </span>
-        <div>
-          <h1
-            id="assistant-title"
-            className="font-sans text-lg font-semibold tracking-tight sm:text-xl"
+      <header
+        className={
+          isFloating
+            ? "flex items-center justify-between gap-2 border-b bg-primary/5 px-4 py-3"
+            : "flex items-center gap-3 border-b bg-primary/5 p-4 sm:px-6"
+        }
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <span
+            className={
+              isFloating
+                ? "grid size-9 shrink-0 place-items-center rounded-xl bg-secondary text-accent"
+                : "grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-accent"
+            }
           >
-            AI Grocery Assistant
-          </h1>
-          <p className="text-xs text-muted-foreground sm:text-sm">
-            Plan meals and find groceries from local stores.
-          </p>
+            <Leaf aria-hidden="true" className={isFloating ? "size-4" : "size-5"} />
+          </span>
+          <div className="min-w-0">
+            <h1
+              id={isFloating ? "floating-assistant-title" : "assistant-title"}
+              className={
+                isFloating
+                  ? "truncate font-sans text-base font-semibold tracking-tight"
+                  : "font-sans text-lg font-semibold tracking-tight sm:text-xl"
+              }
+            >
+              AI Grocery Assistant
+            </h1>
+            <p
+              className={
+                isFloating
+                  ? "truncate text-xs text-muted-foreground"
+                  : "text-xs text-muted-foreground sm:text-sm"
+              }
+            >
+              Plan meals and find groceries from local stores.
+            </p>
+          </div>
         </div>
+
+        {isFloating && (
+          <div className="flex shrink-0 items-center gap-1">
+            {onMinimize && (
+              <button
+                type="button"
+                onClick={onMinimize}
+                aria-label="Minimize AI assistant"
+                title="Minimize"
+                className="inline-flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-9"
+              >
+                <Minus className="size-4" aria-hidden="true" />
+              </button>
+            )}
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close AI assistant"
+                title="Close"
+                className="inline-flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-9"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )}
       </header>
 
-      <div className="@container flex flex-1 flex-col overflow-y-auto overscroll-contain p-4 text-sm leading-relaxed wrap-anywhere sm:p-6">
+      <div
+        className={
+          isFloating
+            ? "@container flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-3.5 text-sm leading-relaxed wrap-anywhere sm:p-4"
+            : "@container flex flex-1 flex-col overflow-y-auto overscroll-contain p-4 text-sm leading-relaxed wrap-anywhere sm:p-6"
+        }
+      >
         {!exchanges.length && !pending && (
-          <div className="mx-auto my-auto w-full max-w-2xl py-3">
-            <h2 className="font-display text-2xl font-semibold tracking-tight sm:text-3xl">
+          <div className="mx-auto my-auto w-full max-w-2xl py-2">
+            <h2
+              className={
+                isFloating
+                  ? "font-display text-xl font-semibold tracking-tight"
+                  : "font-display text-2xl font-semibold tracking-tight sm:text-3xl"
+              }
+            >
               What’s on your shopping list?
             </h2>
-            <p className="mt-2 mb-5 text-muted-foreground">
+            <p className="mt-1.5 mb-4 text-muted-foreground">
               Start with a question or tell me your budget, ingredients and
               serving sizes.
             </p>
-            <div className="grid gap-3 @lg:grid-cols-2">
+            <div className="grid gap-2.5 @lg:grid-cols-2">
               {starters.map(({ icon: Icon, question }) => (
                 <Button
                   type="button"
                   key={question}
                   variant="outline"
-                  className="h-auto justify-start gap-3 rounded-xl border-border p-3 text-left leading-snug whitespace-normal sm:p-4"
+                  className={
+                    isFloating
+                      ? "h-auto justify-start gap-2.5 rounded-xl border-border p-3 text-left text-xs leading-snug whitespace-normal sm:text-sm"
+                      : "h-auto justify-start gap-3 rounded-xl border-border p-3 text-left leading-snug whitespace-normal sm:p-4"
+                  }
                   onClick={() => void send(question)}
                 >
-                  <Icon aria-hidden="true" className="size-5 text-primary" />
+                  <Icon aria-hidden="true" className="size-4 shrink-0 text-primary sm:size-5" />
                   {question}
                 </Button>
               ))}
             </div>
           </div>
         )}
-        <div role="log" aria-label="Conversation" className="space-y-5">
+
+        <div role="log" aria-label="Conversation" className="space-y-4 sm:space-y-5">
           {exchanges.map(({ message, reply, suggestedProducts }, index) => (
             <div
               key={index}
@@ -157,14 +224,14 @@ export function GroceryAssistant({ starter }: { starter?: string }) {
               className="space-y-3"
             >
               <Question text={message} />
-              <div className="w-fit max-w-3xl rounded-2xl rounded-tl-sm border bg-muted/50 px-4 py-3">
+              <div className="w-fit max-w-3xl rounded-2xl rounded-tl-sm border bg-muted/50 px-3.5 py-2.5 sm:px-4 sm:py-3">
                 <p className="mb-1 text-xs font-semibold text-secondary dark:text-primary">
                   GreenBasket Assistant
                 </p>
                 <p className="whitespace-pre-wrap">{reply}</p>
               </div>
               {suggestedProducts.length > 0 && (
-                <div className="grid gap-3 @2xl:grid-cols-2">
+                <div className="grid gap-2.5 @2xl:grid-cols-2">
                   {suggestedProducts.map((product) => (
                     <ProductLink key={product.id} product={product} />
                   ))}
@@ -235,9 +302,9 @@ export function GroceryAssistant({ starter }: { starter?: string }) {
           type="submit"
           aria-label="Send question"
           disabled={loading || !draft.trim()}
-          className="h-11 min-w-11 sm:px-5"
+          className={isFloating ? "h-11 min-w-11 px-3.5" : "h-11 min-w-11 sm:px-5"}
         >
-          <span className="hidden sm:inline">Send</span>
+          {!isFloating && <span className="hidden sm:inline">Send</span>}
           <Send aria-hidden="true" />
         </Button>
       </form>
@@ -247,7 +314,7 @@ export function GroceryAssistant({ starter }: { starter?: string }) {
 
 function Question({ text }: { text: string }) {
   return (
-    <p className="ml-auto w-fit max-w-[90%] rounded-2xl rounded-tr-sm bg-secondary px-4 py-3 whitespace-pre-wrap text-secondary-foreground sm:max-w-[80%]">
+    <p className="ml-auto w-fit max-w-[90%] rounded-2xl rounded-tr-sm bg-secondary px-4 py-2.5 whitespace-pre-wrap text-secondary-foreground sm:max-w-[80%] sm:py-3">
       {text}
     </p>
   )

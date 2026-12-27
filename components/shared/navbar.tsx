@@ -39,7 +39,6 @@ export function Navbar({ cartCount }: NavbarProps) {
   const navLinks = [
     { href: "/", label: "Home" },
     { href: "/shop", label: "Shop" },
-    ...(isCustomer ? [{ href: "/dashboard/customer/assistant", label: "AI Assistant" }] : []),
   ]
 
   const dashboardHref = getDashboardHref(sessionUser?.role)

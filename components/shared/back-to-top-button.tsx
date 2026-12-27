@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react"
 import { ArrowUp } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
+import { useFloatingAssistantVisibility } from "@/features/assistant/floating-assistant"
 
 const SCROLL_THRESHOLD = 360
 
 export function BackToTopButton() {
   const [isVisible, setIsVisible] = useState(false)
+  const { isPanelVisible } = useFloatingAssistantVisibility()
   const prefersReducedMotion = useReducedMotion()
 
   useEffect(() => {
@@ -36,7 +38,7 @@ export function BackToTopButton() {
 
   return (
     <AnimatePresence>
-      {isVisible && (
+      {isVisible && !isPanelVisible && (
         <motion.button
           type="button"
           onClick={handleScrollToTop}
