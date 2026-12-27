@@ -24,6 +24,7 @@ import {
 import { authClient } from "@/lib/auth-client"
 import { getDashboardHref } from "@/components/shared/Userinfo"
 import { Logo } from "@/components/shared/logo"
+import { ThemeToggle } from "@/components/shared/theme-toggle"
 import { CartButton } from "@/features/cart/cart-button"
 import Userinfo from "@/components/shared/Userinfo"
 import { DashboardSidebarFooter } from "@/features/dashboard/dashboard-sidebar-footer"
@@ -537,15 +538,15 @@ export function DashboardShell({
   return (
     <div className="flex min-h-svh flex-col bg-[#F8FAF5] text-foreground dark:bg-[#09150E]">
       <header className="sticky top-0 z-40 border-b border-[#CBE5D4] bg-[#E0F3E6]/95 backdrop-blur-sm dark:border-[#1E3B29] dark:bg-[#0D1E14]/95">
-        <div className="flex h-16 items-center justify-between gap-3 px-4 sm:px-6">
-          <div className="flex items-center gap-2.5">
+        <div className="flex h-16 items-center justify-between gap-1.5 px-2.5 sm:gap-3 sm:px-6">
+          <div className="flex items-center gap-1.5 min-[375px]:gap-2 sm:gap-2.5">
             {showSidebar && (
               <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
                 <SheetTrigger
                   aria-label="Open dashboard navigation"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-md border border-border bg-card text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring lg:hidden"
+                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-secondary/15 text-secondary transition-colors hover:border-secondary/30 hover:bg-[#CBE8D2] hover:text-secondary active:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-10 lg:hidden dark:border-border dark:text-accent dark:hover:border-accent/40 dark:hover:bg-muted dark:hover:text-accent"
                 >
-                  <Menu className="size-5" aria-hidden="true" />
+                  <Menu className="size-4.5 sm:size-5" aria-hidden="true" />
                 </SheetTrigger>
 
                 <SheetContent className="right-auto left-0 overflow-y-auto border-r border-l-0 border-[#D1E5D2] bg-[#E8F4E7] data-ending-style:-translate-x-full data-starting-style:-translate-x-full dark:border-[#1E3B29] dark:bg-[#112419]">
@@ -580,7 +581,9 @@ export function DashboardShell({
               aria-label="GreenBasket dashboard"
               className="flex items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
             >
-              <Logo className={userRole === "CUSTOMER" ? "max-[375px]:[&>span]:hidden" : undefined} />
+              <Logo
+                className={`max-[374px]:gap-1.5 max-[374px]:[&_svg]:size-7.5 max-[374px]:[&>span]:text-base ${userRole === "CUSTOMER" ? "max-[359px]:[&>span]:hidden" : ""}`}
+              />
             </Link>
 
             <span className="hidden rounded-md bg-[#0C5935] px-2 py-0.5 text-xs font-semibold text-[#C6EF65] sm:inline-block dark:bg-[#16834A]/30 dark:text-[#C6EF65]">
@@ -588,9 +591,14 @@ export function DashboardShell({
             </span>
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3 max-sm:[&_a]:h-9 max-sm:[&_a]:px-1.5 max-sm:[&_button[aria-haspopup='menu']]:size-9">
             {userRole === "CUSTOMER" && <CartButton href="/dashboard/customer/cart" />}
-            <Userinfo variant="desktop" customerDashboard={userRole === "CUSTOMER"} />
+            <ThemeToggle />
+            <Userinfo
+              variant="desktop"
+              dashboard
+              customerDashboard={userRole === "CUSTOMER"}
+            />
           </div>
         </div>
       </header>

@@ -13,6 +13,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 interface UserinfoProps {
   variant?: "desktop" | "mobile"
   customerDashboard?: boolean
+  dashboard?: boolean
   onAction?: () => void
 }
 
@@ -51,6 +52,7 @@ export async function signOutUser(router: {
 export default function Userinfo({
   variant = "desktop",
   customerDashboard = false,
+  dashboard = false,
   onAction,
 }: UserinfoProps) {
   const router = useRouter()
@@ -234,7 +236,16 @@ export default function Userinfo({
   }
 
   return (
-    <div ref={menuRef} className={customerDashboard ? "relative" : "relative max-md:hidden flex w-44 justify-end"}>
+    <div
+      ref={menuRef}
+      className={
+        customerDashboard
+          ? "relative"
+          : dashboard
+            ? "relative max-md:hidden flex justify-end"
+            : "relative max-md:hidden flex w-44 justify-end"
+      }
+    >
       <Button
         type="button"
         variant="outline"

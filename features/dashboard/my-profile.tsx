@@ -123,7 +123,7 @@ function ProfileForm({
           Manage your profile photo and contact details.
         </p>
       </header>
-      <section className="max-w-4xl overflow-hidden rounded-xl border bg-card text-card-foreground shadow-xs">
+      <section className="mx-auto w-full max-w-4xl overflow-hidden rounded-xl border bg-card text-card-foreground shadow-xs">
         <div className="flex items-center gap-4 border-b bg-primary/5 p-5 @md:p-6">
           <Avatar className="size-16 @md:size-20">
             {profile.image && (
