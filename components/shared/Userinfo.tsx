@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { ChevronDown, LayoutDashboard, LogOut, ShoppingBag } from "lucide-react"
 import { toast } from "sonner"
 
+import { getDashboardHref } from "@/lib/dashboard-href"
 import { authClient } from "@/lib/auth-client"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -15,14 +16,6 @@ interface UserinfoProps {
   customerDashboard?: boolean
   dashboard?: boolean
   onAction?: () => void
-}
-
-export function getDashboardHref(role?: string | null) {
-  const normalized = role?.toLowerCase()
-  if (normalized === "admin" || normalized === "manager") {
-    return `/dashboard/${normalized}`
-  }
-  return "/dashboard/customer"
 }
 
 export async function signOutUser(router: {

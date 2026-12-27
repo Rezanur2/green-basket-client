@@ -23,7 +23,7 @@ import {
 } from "lucide-react"
 
 import { authClient } from "@/lib/auth-client"
-import { getDashboardHref } from "@/components/shared/Userinfo"
+import { getDashboardHref } from "@/lib/dashboard-href"
 import { Logo } from "@/components/shared/logo"
 import { ThemeToggle } from "@/components/shared/theme-toggle"
 import { CartButton } from "@/features/cart/cart-button"

@@ -16,7 +16,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet"
-import Userinfo, { getDashboardHref } from "./Userinfo"
+import { getDashboardHref } from "@/lib/dashboard-href"
+import Userinfo from "./Userinfo"
 
 interface NavbarProps {
   cartCount?: number

@@ -12,7 +12,7 @@ import { useRouter } from "next/navigation"
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react"
 
 import { toast } from "sonner"
-import { getDashboardHref } from "@/components/shared/Userinfo"
+import { getDashboardHref } from "@/lib/dashboard-href"
 import { Button } from "@/components/ui/button"
 import { GoogleIcon } from "./google-icon"
 import { authClient } from "@/lib/auth-client"
