@@ -11,6 +11,7 @@ import {
 } from "@/components/shared/product-card"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
+import { HomeReveal } from "./home-reveal"
 import { HomeSection } from "./home-section"
 
 type CatalogProduct = ShopProduct & {
@@ -32,7 +33,7 @@ const categoryFallbacks: Record<string, string> = {
 }
 
 const productGrid =
-  "grid auto-rows-fr gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 motion-safe:[&_article_:is(button,a)]:transition-transform motion-safe:[&_article_:is(button,a):hover]:-translate-y-0.5"
+  "grid auto-rows-fr gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
 const categoryGrid = "grid auto-rows-fr grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4"
 
 function CategoryCover({ slug, imageUrl }: ActiveCategory) {
@@ -217,8 +218,14 @@ export function HomeCatalog({ children }: { children: ReactNode }) {
       )
     return (
       <div className={productGrid}>
-        {items.map((product) => (
-          <ProductCard key={product._id} product={product} offer={offer} />
+        {items.map((product, index) => (
+          <HomeReveal
+            key={product._id}
+            index={index}
+            className="flex flex-col *:flex-1"
+          >
+            <ProductCard product={product} offer={offer} />
+          </HomeReveal>
         ))}
       </div>
     )
@@ -248,21 +255,26 @@ export function HomeCatalog({ children }: { children: ReactNode }) {
           </p>
         ) : (
           <div className={categoryGrid}>
-            {categories.map((category) => (
-              <Link
+            {categories.map((category, index) => (
+              <HomeReveal
                 key={category.id}
-                href={`/shop?categoryId=${category.id}`}
-                className="group flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                index={index}
+                className="flex flex-col *:flex-1"
               >
-                <CategoryCover {...category} />
-                <div className="flex flex-1 items-center justify-between gap-2 bg-primary/5 p-3 text-sm font-semibold wrap-anywhere sm:p-4 sm:text-base">
-                  {category.name}
-                  <ArrowRight
-                    className="size-4 shrink-0 text-secondary motion-safe:transition-transform motion-safe:group-hover:translate-x-1 dark:text-primary"
-                    aria-hidden="true"
-                  />
-                </div>
-              </Link>
+                <Link
+                  href={`/shop?categoryId=${category.id}`}
+                  className="group flex min-w-0 flex-col overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  <CategoryCover {...category} />
+                  <div className="flex flex-1 items-center justify-between gap-2 bg-primary/5 p-3 text-sm font-semibold wrap-anywhere sm:p-4 sm:text-base">
+                    {category.name}
+                    <ArrowRight
+                      className="size-4 shrink-0 text-secondary motion-safe:transition-transform motion-safe:group-hover:translate-x-1 dark:text-primary"
+                      aria-hidden="true"
+                    />
+                  </div>
+                </Link>
+              </HomeReveal>
             ))}
           </div>
         )}
@@ -296,8 +308,14 @@ export function HomeCatalog({ children }: { children: ReactNode }) {
           />
         ) : available.length ? (
           <div className="grid auto-rows-fr gap-4 lg:grid-cols-2">
-            {available.slice(-4).map((product) => (
-              <ProductCard key={product._id} product={product} compact />
+            {available.slice(-4).map((product, index) => (
+              <HomeReveal
+                key={product._id}
+                index={index}
+                className="flex flex-col *:flex-1"
+              >
+                <ProductCard product={product} compact />
+              </HomeReveal>
             ))}
           </div>
         ) : (
@@ -320,39 +338,44 @@ export function HomeCatalog({ children }: { children: ReactNode }) {
           <div className="grid gap-4 md:grid-cols-3">
             {Array.from(stores.entries())
               .slice(0, 3)
-              .map(([id, store]) => (
-                <Link
+              .map(([id, store], index) => (
+                <HomeReveal
                   key={id}
-                  href={`/shop?storeId=${id}`}
-                  className="group flex min-w-0 flex-col rounded-xl border bg-card p-5 shadow-xs transition-shadow hover:shadow-md"
+                  index={index}
+                  className="flex flex-col *:flex-1"
                 >
-                  <div className="flex items-center gap-3">
-                    <Avatar className="size-10" aria-hidden="true">
-                      <AvatarImage src={store.logoUrl || undefined} alt="" />
-                      <AvatarFallback className="bg-secondary text-sm text-accent">
-                        {store.name
-                          .split(/\s+/)
-                          .slice(0, 2)
-                          .map((word) => word[0])
-                          .join("")
-                          .toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <h3 className="font-display text-xl font-semibold wrap-anywhere">
-                      {store.name}
-                    </h3>
-                  </div>
-                  <p className="mt-3 mb-5 text-sm wrap-anywhere text-muted-foreground">
-                    {Array.from(store.categories).join(" · ")}
-                  </p>
-                  <span className="mt-auto flex items-center gap-2 text-sm font-semibold text-secondary dark:text-primary">
-                    Visit store
-                    <ArrowRight
-                      aria-hidden="true"
-                      className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
-                    />
-                  </span>
-                </Link>
+                  <Link
+                    href={`/shop?storeId=${id}`}
+                    className="group flex min-w-0 flex-col rounded-xl border bg-card p-5 shadow-xs transition-[box-shadow,transform,translate] hover:shadow-md motion-safe:hover:-translate-y-0.5"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Avatar className="size-10" aria-hidden="true">
+                        <AvatarImage src={store.logoUrl || undefined} alt="" />
+                        <AvatarFallback className="bg-secondary text-sm text-accent">
+                          {store.name
+                            .split(/\s+/)
+                            .slice(0, 2)
+                            .map((word) => word[0])
+                            .join("")
+                            .toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <h3 className="font-display text-xl font-semibold wrap-anywhere">
+                        {store.name}
+                      </h3>
+                    </div>
+                    <p className="mt-3 mb-5 text-sm wrap-anywhere text-muted-foreground">
+                      {Array.from(store.categories).join(" · ")}
+                    </p>
+                    <span className="mt-auto flex items-center gap-2 text-sm font-semibold text-secondary dark:text-primary">
+                      Visit store
+                      <ArrowRight
+                        aria-hidden="true"
+                        className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
+                      />
+                    </span>
+                  </Link>
+                </HomeReveal>
               ))}
           </div>
         ) : (

@@ -26,6 +26,11 @@ const currency = new Intl.NumberFormat("en-BD", {
   currencyDisplay: "narrowSymbol",
 })
 
+const actionTransition =
+  "motion-safe:transition-[color,background-color,border-color,box-shadow,transform,translate]"
+const actionLinkHover = `${actionTransition} motion-safe:hover:-translate-y-0.5`
+const actionButtonHover = `${actionTransition} motion-safe:enabled:hover:-translate-y-0.5`
+
 export function stockStatus(stock: number) {
   if (stock <= 0) {
     return {
@@ -191,7 +196,7 @@ export function ProductCard({
               href={`/products/${product._id}`}
               className={buttonVariants({
                 variant: offer ? "default" : "outline",
-                className: "h-9 text-xs",
+                className: `h-9 text-xs ${actionLinkHover}`,
               })}
             >
               {offer ? (
@@ -215,7 +220,7 @@ export function ProductCard({
                 size="icon-sm"
                 disabled={controlsDisabled}
                 aria-label={`Decrease quantity of ${product.name}`}
-                className="h-full shrink-0 text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground dark:hover:bg-primary-foreground/10"
+                className={`h-full shrink-0 text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground dark:hover:bg-primary-foreground/10 ${actionButtonHover}`}
                 onClick={() => {
                   if (
                     quantity === 1 ||
@@ -247,7 +252,7 @@ export function ProductCard({
                 size="icon-sm"
                 disabled={!canIncrease}
                 aria-label={`Increase quantity of ${product.name}`}
-                className="h-full shrink-0 text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground dark:hover:bg-primary-foreground/10"
+                className={`h-full shrink-0 text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground dark:hover:bg-primary-foreground/10 ${actionButtonHover}`}
                 onClick={() => void updateCartItem(product._id, quantity + 1)}
               >
                 <Plus className="size-3.5" />
@@ -261,8 +266,8 @@ export function ProductCard({
               onClick={() => void addToCart(product._id, 1, product.name)}
               className={
                 stock > 0
-                  ? "h-9 text-xs"
-                  : "h-9 bg-muted text-xs text-muted-foreground"
+                  ? `h-9 text-xs ${actionButtonHover}`
+                  : `h-9 bg-muted text-xs text-muted-foreground ${actionButtonHover}`
               }
             >
               {stock <= 0 ? (

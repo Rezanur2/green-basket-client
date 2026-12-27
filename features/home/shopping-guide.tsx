@@ -1,4 +1,5 @@
 import { Leaf, ShieldCheck, Tag, Truck } from "lucide-react"
+import { HomeReveal } from "./home-reveal"
 import { HomeSection } from "./home-section"
 
 const benefits = [
@@ -48,16 +49,22 @@ export function ShoppingGuide() {
         className="bg-muted"
       >
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {benefits.map(({ icon: Icon, title, text }) => (
-            <div key={title} className="rounded-xl border bg-card p-5">
-              <div className="mb-4 grid size-10 place-items-center rounded-lg bg-primary/10 text-secondary dark:text-primary">
-                <Icon aria-hidden="true" className="size-5" />
+          {benefits.map(({ icon: Icon, title, text }, index) => (
+            <HomeReveal
+              key={title}
+              index={index}
+              className="flex flex-col *:flex-1"
+            >
+              <div className="rounded-xl border bg-card p-5">
+                <div className="mb-4 grid size-10 place-items-center rounded-lg bg-primary/10 text-secondary dark:text-primary">
+                  <Icon aria-hidden="true" className="size-5" />
+                </div>
+                <h3 className="font-semibold">{title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                  {text}
+                </p>
               </div>
-              <h3 className="font-semibold">{title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                {text}
-              </p>
-            </div>
+            </HomeReveal>
           ))}
         </div>
       </HomeSection>
@@ -68,16 +75,18 @@ export function ShoppingGuide() {
       >
         <ol className="grid gap-6 md:grid-cols-3">
           {steps.map(({ title, text }, index) => (
-            <li key={title} className="flex gap-4">
-              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary font-semibold text-accent">
-                {index + 1}
-              </span>
-              <div>
-                <h3 className="font-semibold">{title}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                  {text}
-                </p>
-              </div>
+            <li key={title}>
+              <HomeReveal index={index} className="flex gap-4">
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary font-semibold text-accent">
+                  {index + 1}
+                </span>
+                <div>
+                  <h3 className="font-semibold">{title}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                    {text}
+                  </p>
+                </div>
+              </HomeReveal>
             </li>
           ))}
         </ol>

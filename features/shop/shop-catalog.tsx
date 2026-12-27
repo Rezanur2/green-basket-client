@@ -11,6 +11,7 @@ import {
   Search,
   Tag,
 } from "lucide-react"
+import { motion, useReducedMotion } from "motion/react"
 import {
   ProductCard,
   ProductCardSkeleton,
@@ -78,6 +79,7 @@ export function ShopCatalog() {
   const [prevUrlSearch, setPrevUrlSearch] = useState(search)
   const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [reloadTick, setReloadTick] = useState(0)
+  const reduceMotion = useReducedMotion()
 
   if (search !== prevUrlSearch) {
     setPrevUrlSearch(search)
@@ -503,12 +505,31 @@ export function ShopCatalog() {
           )}
 
           {!loading && products.length > 0 && (
-            <div
-              className={gridClass}
-            >
-              {products.map((product) => (
-                <ProductCard key={product._id} product={product} />
-              ))}
+            <div className={gridClass}>
+              {products.map((product, index) =>
+                error ? (
+                  <div
+                    key={product._id}
+                    className="flex min-w-0 flex-col *:flex-1"
+                  >
+                    <ProductCard product={product} />
+                  </div>
+                ) : (
+                  <motion.div
+                    key={product._id}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: reduceMotion ? 0 : 0.25,
+                      delay: reduceMotion ? 0 : (index % 3) * 0.04,
+                      ease: "easeOut",
+                    }}
+                    className="flex min-w-0 flex-col *:flex-1 motion-reduce:transform-none! motion-reduce:opacity-100!"
+                  >
+                    <ProductCard product={product} />
+                  </motion.div>
+                ),
+              )}
             </div>
           )}
 
