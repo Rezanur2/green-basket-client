@@ -8,6 +8,7 @@ import {
   ChevronRight,
   CircleCheck,
   CirclePause,
+  Eye,
   MapPin,
   Phone,
   Power,
@@ -32,20 +33,15 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import {
+  StoreDetailsDialog,
+  type StoreDetailsEntry,
+} from "./store-details-dialog"
 import { StoreDialog } from "./store-dialog"
 
 type StatusFilter = "all" | "true" | "false"
 
-interface StoreEntry {
-  id: string
-  name: string
-  slug: string
-  logoUrl?: string
-  description?: string
-  address?: string
-  phone?: string
-  isActive: boolean
-}
+type StoreEntry = StoreDetailsEntry
 
 interface StoreMeta {
   page: number
@@ -85,6 +81,7 @@ export function ManageStores() {
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
   const [currentPage, setCurrentPage] = useState(1)
+  const [detailsTarget, setDetailsTarget] = useState<StoreEntry | null>(null)
   const [statusTarget, setStatusTarget] = useState<StoreEntry | null>(null)
   const [updatingStatus, setUpdatingStatus] = useState(false)
 
@@ -394,8 +391,8 @@ export function ManageStores() {
                 key={store.id}
                 className="grid grid-cols-[1fr_auto] items-center gap-3 p-4 text-sm wrap-anywhere max-xl:rounded-xl max-xl:border max-xl:bg-card max-xl:shadow-xs sm:p-5 xl:grid-cols-[1.3fr_1.2fr_1fr_6rem_11rem]"
               >
-                <div className="flex items-center gap-3 font-semibold">
-                  <Avatar className="size-10 rounded-lg">
+                <div className="flex items-start gap-3">
+                  <Avatar className="size-10 shrink-0 rounded-lg">
                     <AvatarImage
                       src={store.logoUrl || undefined}
                       alt=""
@@ -405,7 +402,17 @@ export function ManageStores() {
                       <Store aria-hidden="true" className="size-5" />
                     </AvatarFallback>
                   </Avatar>
-                  {store.name}
+                  <div className="min-w-0">
+                    <p className="font-semibold">{store.name}</p>
+                    <button
+                      type="button"
+                      onClick={() => setDetailsTarget(store)}
+                      className="mt-0.5 inline-flex items-center gap-1 rounded-sm text-xs font-medium text-secondary transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-accent"
+                    >
+                      <Eye className="size-3.5 shrink-0" aria-hidden="true" />
+                      <span>View details</span>
+                    </button>
+                  </div>
                 </div>
                 <span className="max-xl:col-span-2 max-xl:flex max-xl:gap-2 max-xl:text-muted-foreground">
                   <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0 xl:hidden" />
@@ -513,6 +520,13 @@ export function ManageStores() {
           </div>
         )}
       </motion.section>
+
+      <StoreDetailsDialog
+        store={detailsTarget}
+        onOpenChange={(open) => {
+          if (!open) setDetailsTarget(null)
+        }}
+      />
 
       <AlertDialog
         open={Boolean(statusTarget)}
